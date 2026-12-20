@@ -274,3 +274,17 @@ create policy kc_videos_remove on storage.objects for delete to authenticated
 -- After you have signed up on the site, put YOUR email below and run just these two lines:
 -- insert into public.roles (user_id, admin) select id, true from auth.users where email = 'you@example.com'
 --   on conflict (user_id) do update set admin = true;
+
+-- ========== Member watch parties (added later; safe to re-run) ==========
+alter table public.events alter column video_key drop not null;
+alter table public.events add column if not exists user_id uuid default auth.uid() references public.profiles on delete cascade;
+alter table public.events add column if not exists anime_id uuid references public.anime on delete set null;
+alter table public.events add column if not exists note text check (char_length(note) <= 140);
+drop policy if exists kc_events_admin on public.events;
+drop policy if exists kc_events_insert on public.events;
+drop policy if exists kc_events_update on public.events;
+drop policy if exists kc_events_delete on public.events;
+create policy kc_events_insert on public.events for insert
+  with check (user_id = auth.uid() and public.can_post() and start_at < now() + interval '60 days' and (video_key is not null or anime_id is not null));
+create policy kc_events_update on public.events for update using (user_id = auth.uid() or public.is_admin()) with check (user_id = auth.uid() or public.is_admin());
+create policy kc_events_delete on public.events for delete using (user_id = auth.uid() or public.is_admin());

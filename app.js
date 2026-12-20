@@ -69,6 +69,8 @@ function route(){
   const h = decodeURIComponent(location.hash.slice(1));
   const m = /^watch-([A-Za-z0-9-]{1,40})$/.exec(h);
   if (m) { showView('watch'); watchKey(m[1]); return; }
+  const pm = /^party-([0-9a-f-]{36})$/.exec(h);
+  if (pm) { showView('watch'); if (S.loaded) openEvent(pm[1]); else S.wantParty = pm[1]; return; }
   const hs = /^(support|rules)$/.test(h) ? h : '';
   showView(ALIAS[h] || h || 'watch');
   if (hs) $(hs)?.scrollIntoView();
@@ -147,7 +149,7 @@ $('msgs').addEventListener('click', async e => {
   if (error) fail(error);
 });
 
-// ---------- shelf ----------
+// ---------- library (shelf) ----------
 function aniLine(a){
   const bits = [];
   if (Number.isFinite(a.score)) bits.push(`★ ${(a.score / 10).toFixed(1)}`);
@@ -156,66 +158,40 @@ function aniLine(a){
   const link = Number.isInteger(a.anilist_id) ? ` · <a href="https://anilist.co/anime/${a.anilist_id}" target="_blank" rel="noopener">AniList</a>` : '';
   return bits.length || link ? `<span class="ani">${esc(bits.join(' · '))}${link}</span>` : '';
 }
-const coverOk = u => /^https:\/\/s4\.anilist\.co\/[^\s"'<>]+$/.test(String(u || ''));
-function drawShelf(){
+const coverOk = u => /^https:\/\/s4\.anilist\.co\/[^\s"'<>()]+$/.test(String(u || ''));
+const ST = { Watching: 'w', Finished: 'f', 'Want to watch': 't' };
+function shelfRows(){
   const count = {}, mine = new Set();
   for (const l of S.likes) { count[l.anime_id] = (count[l.anime_id] || 0) + 1; if (l.user_id === S.me) mine.add(l.anime_id); }
-  const q = $('sq').value.trim().toLowerCase(), g = $('sg').value, sort = $('ss').value;
-  const all = S.anime.map(a => ({ ...a, n: count[a.id] || 0, liked: mine.has(a.id), at: ms(a.created_at) }));
+  return S.anime.map(a => ({ ...a, n: count[a.id] || 0, liked: mine.has(a.id), at: ms(a.created_at) }));
+}
+function drawShelf(){
+  const all = shelfRows();
+  const q = $('sq').value.trim().toLowerCase(), g = $('sg').value, st = $('sst').value, sort = $('ss').value;
   $('nAnime').textContent = all.length;
-  const rows = all.filter(a => (!q || a.title.toLowerCase().includes(q)) && (!g || a.genre === g))
-    .sort((x, y) => sort === 'new' ? y.at - x.at : sort === 'score' ? ((y.score ?? -1) - (x.score ?? -1) || y.n - x.n) : (y.n - x.n || y.at - x.at));
+  const rows = all.filter(a => (!q || a.title.toLowerCase().includes(q)) && (!g || a.genre === g) && (!st || a.status === st))
+    .sort((x, y) => sort === 'new' ? y.at - x.at : sort === 'az' ? x.title.localeCompare(y.title) : sort === 'score' ? ((y.score ?? -1) - (x.score ?? -1) || y.n - x.n) : (y.n - x.n || y.at - x.at));
   S.shelfRows = rows;
-  if (!S.loaded) { $('list').innerHTML = `<li class="empty">${sb ? 'Loading the shelf…' : 'The shelf isn’t connected yet.'}</li>`; return; }
-  if (all.length && !rows.length) { $('list').innerHTML = '<li class="empty">Nothing on the shelf matches that.</li>'; return; }
-  if (!rows.length) { $('list').innerHTML = '<li class="empty">The shelf is empty. Add the first anime below.</li>'; return; }
-  $('list').innerHTML = rows.map(a => {
-    const t = encodeURIComponent(a.title);
-    const mineRow = S.me && (a.user_id === S.me || S.owner);
-    return `<li data-row="${esc(a.id)}"${a.id === S.picked ? ' class="pick"' : ''}>${coverOk(a.cover_url) ? `<img class="poster" alt="" src="${esc(a.cover_url)}" loading="lazy">` : `<div class="poster" aria-hidden="true" style="background:${col(a.title)}">${esc(a.title[0].toUpperCase())}</div>`}<div class="meta"><b>${esc(a.title)}</b>${a.why ? `<span class="why">${esc(a.why)}</span>` : ''}${aniLine(a)}<span>${esc(a.genre)} · ${esc(a.status)} · added by <button class="nm" type="button" data-prof="${esc(a.user_id)}" style="font-size:inherit">${esc(nameOf(a.user_id))}</button></span><span class="ww">Watch: <a href="https://www.justwatch.com/us/search?q=${t}" target="_blank" rel="noopener">Where to stream</a><a href="https://www.crunchyroll.com/search?q=${t}" target="_blank" rel="noopener">Crunchyroll</a><a href="https://www.netflix.com/search?q=${t}" target="_blank" rel="noopener">Netflix</a></span></div>${mineRow ? `<button class="del" type="button" data-rm="${esc(a.id)}" aria-label="Remove ${esc(a.title)}">Remove</button>` : S.me ? `<button class="rep" type="button" data-report="anime:${esc(a.id)}" data-what="${esc('Shelf entry: ' + a.title)}">Report</button>` : ''}<button class="like" type="button" data-like="${esc(a.id)}" aria-pressed="${a.liked}" aria-label="${a.liked ? 'Unlike' : 'Like'} ${esc(a.title)}"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" fill="${a.liked ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>${a.n}</button></li>`;
-  }).join('');
+  if (!S.loaded) { $('list').innerHTML = `<li class="empty">${sb ? 'Loading the library…' : 'The library isn’t connected yet.'}</li>`; return; }
+  if (all.length && !rows.length) { $('list').innerHTML = '<li class="empty">Nothing in the library matches that.</li>'; return; }
+  if (!rows.length) { $('list').innerHTML = '<li class="empty">The library is empty. Press “＋ Add anime” and put the first one on the shelf.</li>'; return; }
+  $('list').innerHTML = rows.map(a => `<li data-row="${esc(a.id)}"${a.id === S.picked ? ' class="pick"' : ''}><button class="tile" type="button" data-open="${esc(a.id)}"><span class="cv">${coverOk(a.cover_url) ? `<img alt="" src="${esc(a.cover_url)}" loading="lazy">` : `<span class="ph" aria-hidden="true" style="background:${col(a.title)}">${esc(a.title[0].toUpperCase())}</span>`}${Number.isFinite(a.score) ? `<span class="sc">★ ${(a.score / 10).toFixed(1)}</span>` : ''}<span class="st ${ST[a.status] || ''}">${esc(a.status)}</span></span><b>${esc(a.title)}</b><small>♥ ${a.n}${a.liked ? ' · you liked it' : ''}</small></button></li>`).join('');
+  if ($('adlg').open && S.openId) drawDetail(S.openId);
 }
-for (const id of ['sq', 'sg', 'ss']) $(id).addEventListener('input', drawShelf);
-
-async function anilist(title){
-  const query = 'query($q:String){Media(search:$q,type:ANIME,isAdult:false){id title{english romaji} coverImage{large} averageScore episodes seasonYear}}';
-  try {
-    const r = await fetch('https://graphql.anilist.co', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ query, variables: { q: title } }) });
-    if (!r.ok) return null;
-    const m = (await r.json())?.data?.Media; if (!m) return null;
-    return {
-      anilist_id: Number.isInteger(m.id) ? m.id : null,
-      title: String(m.title?.english || m.title?.romaji || '').slice(0, 120),
-      cover_url: coverOk(m.coverImage?.large) ? m.coverImage.large : null,
-      score: Number.isInteger(m.averageScore) ? m.averageScore : null,
-      episodes: Number.isInteger(m.episodes) ? m.episodes : null,
-      year: Number.isInteger(m.seasonYear) ? m.seasonYear : null
-    };
-  } catch { return null; }
+function drawDetail(id){
+  const a = shelfRows().find(x => x.id === id); if (!a) { $('adlg').close(); return; }
+  const t = encodeURIComponent(a.title), mineRow = S.me && (a.user_id === S.me || S.owner);
+  $('abody').innerHTML = `<div class="adet">${coverOk(a.cover_url) ? `<img alt="${esc(a.title)} cover" src="${esc(a.cover_url)}">` : `<div class="ph" aria-hidden="true" style="background:${col(a.title)}">${esc(a.title[0].toUpperCase())}</div>`}<div class="info"><h3>${esc(a.title)}</h3>${aniLine(a)}${a.why ? `<span class="why">“${esc(a.why)}”</span>` : ''}<span class="note">${esc(a.genre)} · ${esc(a.status)} · added by <button class="nm" type="button" data-prof="${esc(a.user_id)}" style="font-size:inherit">${esc(nameOf(a.user_id))}</button></span><span class="ww">Watch: <a href="https://www.justwatch.com/us/search?q=${t}" target="_blank" rel="noopener">Where to stream</a><a href="https://www.crunchyroll.com/search?q=${t}" target="_blank" rel="noopener">Crunchyroll</a><a href="https://www.netflix.com/search?q=${t}" target="_blank" rel="noopener">Netflix</a></span><div class="acts"><button class="like" type="button" data-like="${esc(a.id)}" aria-pressed="${a.liked}" aria-label="${a.liked ? 'Unlike' : 'Like'} ${esc(a.title)}"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" fill="${a.liked ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>${a.n}</button>${mineRow ? `<button class="del" type="button" data-rm="${esc(a.id)}">Remove from library</button>` : S.me ? `<button class="rep" type="button" data-report="anime:${esc(a.id)}" data-what="${esc('Library entry: ' + a.title)}">Report</button>` : ''}</div></div></div>`;
 }
-$('addForm').addEventListener('submit', async e => {
-  e.preventDefault();
-  const typed = $('atitle').value.trim(); if (!typed) return $('atitle').focus();
-  if (!sb) return setStatus('The shelf isn’t connected yet.');
-  if (needSignIn('add anime')) return;
-  const btn = e.submitter || $('addForm').querySelector('button'); btn.disabled = true;
-  setStatus('Looking it up on AniList…');
-  try {
-    const info = await anilist(typed);
-    const title = info?.title || typed;
-    if (S.anime.some(a => a.title.toLowerCase() === title.toLowerCase())) { setStatus(`${title} is already on the shelf. Give it a like instead.`); return; }
-    const genre = $('agenre').value, status = $('astatus').value, why = $('awhy').value.trim().slice(0, 140) || null;
-    const { anilist_id = null, cover_url = null, score = null, episodes = null, year = null } = info || {};
-    const { error } = await sb.from('anime').insert({ title, genre, status, why, anilist_id, cover_url, score, episodes, year, user_id: S.me });
-    if (error) throw error;
-    $('atitle').value = ''; $('awhy').value = '';
-    await refresh('anime');
-    setStatus(info ? `Added ${title}.` : `Added ${title}. AniList didn’t know it, so it has no poster.`);
-    post('general', `Added ${title} to the shelf (${genre}, ${status.toLowerCase()})${why ? ': ' + why : '.'}`).catch(() => {});
-  } catch (err) { fail(err); }
-  finally { btn.disabled = false; }
+for (const id of ['sq', 'sg', 'ss', 'sst']) $(id).addEventListener('input', drawShelf);
+$('list').addEventListener('click', e => {
+  const b = e.target.closest('[data-open]'); if (!b) return;
+  S.openId = b.dataset.open; drawDetail(S.openId);
+  try { $('adlg').showModal(); } catch { $('adlg').setAttribute('open', ''); }
 });
-$('list').addEventListener('click', async e => {
+$('aclose').addEventListener('click', () => $('adlg').close());
+$('adlg').addEventListener('click', e => { if (e.target === $('adlg')) $('adlg').close(); });
+$('adlg').addEventListener('click', async e => {
   const b = e.target.closest('[data-like],[data-rm]'); if (!b || !sb) return;
   if (needSignIn('like anime')) return;
   b.disabled = true;
@@ -225,15 +201,76 @@ $('list').addEventListener('click', async e => {
     else if (b.getAttribute('aria-pressed') === 'true') r = await sb.from('likes').delete().match({ anime_id: b.dataset.like, user_id: S.me });
     else r = await sb.from('likes').insert({ anime_id: b.dataset.like, user_id: S.me });
     if (r.error) throw r.error;
+    if (b.dataset.rm) $('adlg').close();
     await refresh(b.dataset.rm ? 'anime' : 'likes');
   } catch (err) { fail(err); } finally { b.disabled = false; }
+});
+
+// adding: live AniList search with covers
+const GENRES = ['Action', 'Fantasy', 'Romance', 'Slice of life', 'Sci-fi', 'Comedy', 'Horror', 'Sports', 'Mystery'];
+const pickGenre = gs => { for (const g of gs || []) { const m = GENRES.find(x => x.toLowerCase() === String(g).toLowerCase()); if (m) return m; } return null; };
+const toEntry = m => ({
+  anilist_id: Number.isInteger(m.id) ? m.id : null,
+  title: String(m.title?.english || m.title?.romaji || '').slice(0, 120),
+  cover_url: coverOk(m.coverImage?.extraLarge) ? m.coverImage.extraLarge : coverOk(m.coverImage?.large) ? m.coverImage.large : null,
+  score: Number.isInteger(m.averageScore) ? m.averageScore : null,
+  episodes: Number.isInteger(m.episodes) ? m.episodes : null,
+  year: Number.isInteger(m.seasonYear) ? m.seasonYear : null,
+  genre: pickGenre(m.genres)
+});
+async function anilistSearch(q, n = 12){
+  const query = 'query($q:String,$n:Int){Page(perPage:$n){media(search:$q,type:ANIME,isAdult:false,sort:SEARCH_MATCH){id title{english romaji} coverImage{extraLarge large} averageScore episodes seasonYear genres}}}';
+  try {
+    const r = await fetch('https://graphql.anilist.co', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ query, variables: { q, n } }) });
+    if (!r.ok) return [];
+    return ((await r.json())?.data?.Page?.media || []).map(toEntry).filter(x => x.title);
+  } catch { return []; }
+}
+let searchT = null, results = [], chosen = null;
+function drawResults(){
+  $('aresults').innerHTML = results.map((r, i) => `<li><button type="button" data-pick="${i}" aria-pressed="${chosen === r}">${r.cover_url ? `<img alt="" src="${esc(r.cover_url)}" loading="lazy">` : `<span class="ph" style="display:grid;place-items:center;aspect-ratio:2/3;border-radius:14px;background:${col(r.title)};color:var(--bg);font:28px 'Dela Gothic One',sans-serif">${esc(r.title[0].toUpperCase())}</span>`}<b>${esc(r.title)}${r.year ? ` (${r.year})` : ''}</b></button></li>`).join('');
+  $('addBtn').textContent = chosen ? `Add ${chosen.title.length > 28 ? chosen.title.slice(0, 26) + '…' : chosen.title}` : 'Add to the library';
+}
+$('atitle').addEventListener('input', () => {
+  clearTimeout(searchT); chosen = null;
+  const q = $('atitle').value.trim();
+  if (q.length < 2) { results = []; drawResults(); return; }
+  searchT = setTimeout(async () => { const r = await anilistSearch(q); if ($('atitle').value.trim() === q) { results = r; drawResults(); } }, 350);
+});
+$('aresults').addEventListener('click', e => {
+  const b = e.target.closest('[data-pick]'); if (!b) return;
+  chosen = results[+b.dataset.pick]; if (chosen?.genre) $('agenre').value = chosen.genre;
+  drawResults();
+});
+$('addOpen').addEventListener('click', () => { $('addMore').open = true; $('addMore').scrollIntoView({ behavior: 'smooth', block: 'start' }); setTimeout(() => $('atitle').focus(), 300); });
+$('addForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const typed = $('atitle').value.trim(); if (!typed && !chosen) return $('atitle').focus();
+  if (!sb) return setStatus('The library isn’t connected yet.');
+  if (needSignIn('add anime')) return;
+  $('addBtn').disabled = true;
+  try {
+    const info = chosen || (await anilistSearch(typed, 1))[0] || null;
+    const title = info?.title || typed;
+    if (S.anime.some(a => a.title.toLowerCase() === title.toLowerCase())) { setStatus(`${title} is already in the library. Give it a like instead.`); return; }
+    const genre = $('agenre').value, status = $('astatus').value, why = $('awhy').value.trim().slice(0, 140) || null;
+    const { anilist_id = null, cover_url = null, score = null, episodes = null, year = null } = info || {};
+    const { error } = await sb.from('anime').insert({ title, genre, status, why, anilist_id, cover_url, score, episodes, year, user_id: S.me });
+    if (error) throw error;
+    $('atitle').value = ''; $('awhy').value = ''; results = []; chosen = null; drawResults();
+    await refresh('anime');
+    setStatus(info ? `Added ${title} to the library.` : `Added ${title}. AniList didn’t know it, so it has no cover.`);
+    $('list').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    post('general', `Added ${title} to the library (${genre}, ${status.toLowerCase()})${why ? ': ' + why : '.'}`).catch(() => {});
+  } catch (err) { fail(err); }
+  finally { $('addBtn').disabled = false; }
 });
 $('pickBtn').addEventListener('click', () => {
   const rows = S.shelfRows || [];
   const want = rows.filter(a => a.status === 'Want to watch' && a.user_id === S.me);
   const g = prof(S.me).genre, byGenre = rows.filter(a => !g || a.genre === g);
   const list = want.length ? want : byGenre.length ? byGenre : rows;
-  if (!list.length) return setStatus('The shelf is empty, so there is nothing to pick yet.');
+  if (!list.length) return setStatus('The library is empty, so there is nothing to pick yet.');
   const a = list[Math.floor(Math.random() * list.length)];
   S.picked = a.id; drawShelf(); setStatus(`Tonight's pick: ${a.title}.`);
   document.querySelector(`[data-row="${CSS.escape(a.id)}"]`)?.scrollIntoView({ block: 'nearest' });
@@ -443,36 +480,119 @@ $('vcForm').addEventListener('submit', async e => {
   refresh('video_comments');
 });
 
-// watch parties
-function nextEvent(){ const now = Date.now(); return S.events.filter(ev => keyOk(ev.video_key) && ms(ev.start_at) + 3 * 3600e3 > now).sort((a, b) => ms(a.start_at) - ms(b.start_at))[0]; }
-function drawParty(){
-  const ev = nextEvent(), box = $('party');
-  if (!ev) { box.hidden = true; return; }
-  const start = ms(ev.start_at), v = allShows().find(x => x.key === ev.video_key), going = S.rsvps.filter(r => r.event_id === ev.id), me = going.some(r => r.user_id === S.me);
-  const left = start - Date.now(), live = left <= 0;
-  const cd = live ? 'On now' : left > 864e5 ? `in ${Math.ceil(left / 864e5)} days` : left > 36e5 ? `in ${Math.floor(left / 36e5)} h ${Math.floor(left % 36e5 / 6e4)} min` : `in ${Math.max(1, Math.ceil(left / 6e4))} min`;
-  box.hidden = false;
-  box.innerHTML = `<div><div class="note">Next watch party</div><b>${esc(ev.title)}</b><div class="note">${esc(v ? v.title : 'A video from the theater')} · ${esc(new Date(start).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }))}</div><div class="note">${going.length} going${going.length ? ': ' + going.slice(0, 6).map(r => esc(nameOf(r.user_id))).join(', ') + (going.length > 6 ? '…' : '') : ''}</div></div><div class="cd">${cd}</div><div style="display:flex;gap:8px;flex-wrap:wrap">${live ? `<button class="btn sky" type="button" data-join="${esc(ev.id)}">Join now</button>` : ''}<button class="btn ${me ? 'ghost' : ''}" type="button" data-rsvp="${esc(ev.id)}" aria-pressed="${me}">${me ? 'Going ✓' : "I'm in"}</button>${S.owner ? `<button class="del" type="button" data-delev="${esc(ev.id)}">Cancel party</button>` : ''}</div>`;
+// ---------- watch parties (any member can host) ----------
+const evStart = ev => ms(ev.start_at);
+const evLive = ev => Date.now() >= evStart(ev);
+const evWhat = ev => {
+  if (ev.anime_id) { const a = S.anime.find(x => x.id === ev.anime_id); if (a) return { kind: 'anime', title: a.title, cover: coverOk(a.cover_url) ? a.cover_url : '', a }; }
+  if (ev.video_key) { const v = allShows().find(x => x.key === ev.video_key); if (v) return { kind: 'video', title: v.title, cover: v.poster || '', v }; }
+  return null;
+};
+const upcoming = () => S.events.filter(ev => evWhat(ev) && evStart(ev) + 3 * 3600e3 > Date.now()).sort((a, b) => evStart(a) - evStart(b));
+function countdown(ev){
+  const left = evStart(ev) - Date.now();
+  if (left <= 0) return 'On now';
+  if (left > 864e5) return `in ${Math.ceil(left / 864e5)} days`;
+  if (left > 36e5) return `in ${Math.floor(left / 36e5)} h ${Math.floor(left % 36e5 / 6e4)} min`;
+  if (left > 6e4) return `in ${Math.ceil(left / 6e4)} min`;
+  return `in ${Math.ceil(left / 1000)} s`;
 }
-setInterval(drawParty, 30000);
-$('party').addEventListener('click', async e => {
-  const r = e.target.closest('[data-rsvp]'), j = e.target.closest('[data-join]'), d = e.target.closest('[data-delev]');
+const whenText = ev => new Date(evStart(ev)).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+const coverHtml = (w, cls = '') => w.cover ? `<img alt="" src="${esc(w.cover)}" loading="lazy">` : `<span class="ph ${cls}" aria-hidden="true" style="background:${col(w.title)}">${esc(w.title[0].toUpperCase())}</span>`;
+function drawParties(){
+  const list = upcoming();
+  if (!S.loaded) { $('evlist').innerHTML = `<li class="note">${sb ? 'Loading parties…' : 'Parties show up once the club is connected.'}</li>`; return; }
+  $('evlist').innerHTML = list.length ? list.slice(0, 12).map(ev => { const w = evWhat(ev), going = S.rsvps.filter(r => r.event_id === ev.id).length; return `<li><button class="evcard${evLive(ev) ? ' live' : ''}" type="button" data-ev="${esc(ev.id)}">${coverHtml(w)}<span class="t"><b>${esc(ev.title)}</b><span class="note">${esc(w.title)}${ev.note ? ' · ' + esc(ev.note) : ''}</span><span class="note">${esc(whenText(ev))} · ${going} going · host ${esc(nameOf(ev.user_id))}</span><span class="cd">${esc(countdown(ev))}</span></span></button></li>`; }).join('') : '<li class="note">No parties planned yet. Host the first one!</li>';
+  // what can be watched
+  const cur = $('evShow').value;
+  const lib = [...S.anime].sort((x, y) => x.title.localeCompare(y.title)), vids = allShows().filter(v => !v.pending);
+  $('evShow').innerHTML = (lib.length ? `<optgroup label="From the library">${lib.map(a => `<option value="a:${esc(a.id)}">${esc(a.title)}</option>`).join('')}</optgroup>` : '') + (vids.length ? `<optgroup label="Fan theater">${vids.map(v => `<option value="v:${esc(v.key)}">${esc(v.title)}</option>`).join('')}</optgroup>` : '');
+  if (cur) $('evShow').value = cur;
+  $('evHint').textContent = lib.length || vids.length ? '' : 'Add an anime to the library first, then you can host a party for it.';
+  if ($('evdlg').open && S.evOpen) drawEvent(S.evOpen);
+}
+function drawEvent(id){
+  const ev = S.events.find(x => x.id === id), w = ev && evWhat(ev);
+  if (!w) { $('evdlg').close(); return; }
+  const going = S.rsvps.filter(r => r.event_id === ev.id), me = going.some(r => r.user_id === S.me), live = evLive(ev);
+  const t = encodeURIComponent(w.title);
+  const how = w.kind === 'video'
+    ? (live ? `<button class="btn sky" type="button" data-join="${esc(ev.id)}">▶ Join and play in sync</button>` : '<span class="note">It plays right here on the site. Come back when the countdown ends.</span>')
+    : `<span class="note">${live ? 'Press play now' : 'When the countdown hits zero, press play'}${ev.note ? ' on ' + esc(ev.note) : ''} on your streaming service:</span><span class="ww"><a href="https://www.justwatch.com/us/search?q=${t}" target="_blank" rel="noopener">Where to stream</a><a href="https://www.crunchyroll.com/search?q=${t}" target="_blank" rel="noopener">Crunchyroll</a><a href="https://www.netflix.com/search?q=${t}" target="_blank" rel="noopener">Netflix</a></span>`;
+  $('evbody').innerHTML = `<div class="evtop">${coverHtml(w)}<div class="info"><h3>${esc(ev.title)}</h3><span class="note">${esc(w.title)}${ev.note ? ' · ' + esc(ev.note) : ''}</span><span class="note">${esc(whenText(ev))} · hosted by <button class="nm" type="button" data-prof="${esc(ev.user_id)}" style="font-size:inherit">${esc(nameOf(ev.user_id))}</button></span><span class="bigcd${live ? ' live' : ''}" id="evcd">${esc(countdown(ev))}</span>${how}<span class="note">${going.length} going${going.length ? ': ' + going.slice(0, 8).map(r => esc(nameOf(r.user_id))).join(', ') + (going.length > 8 ? '…' : '') : ''}</span><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ${me ? 'ghost' : ''} sm" type="button" data-rsvp="${esc(ev.id)}" aria-pressed="${me}">${me ? 'Going ✓' : "I'm in"}</button><button class="btn ghost sm" type="button" data-share="${esc(ev.id)}">Copy invite link</button>${S.me && (ev.user_id === S.me || S.owner) ? `<button class="del" type="button" data-delev="${esc(ev.id)}">Cancel party</button>` : ''}</div></div></div>`;
+  const k = 'p-' + ev.id, cs = S.vcomments.filter(c => c.video_key === k).slice(-100), box = $('evmsgs');
+  const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+  box.innerHTML = cs.length ? cs.map(c => `<li><div class="av" aria-hidden="true" style="background:${colOf(c.user_id)};width:26px;height:26px;font-size:12px">${esc(nameOf(c.user_id)[0].toUpperCase())}</div><div><b>${esc(nameOf(c.user_id))}</b> ${esc(c.body)}</div></li>`).join('') : '<li class="note">No messages yet. Say hi!</li>';
+  if (atBottom) box.scrollTop = box.scrollHeight;
+  $('evText').placeholder = S.me ? 'Say something' : 'Sign in to chat';
+}
+function openEvent(id){
+  S.evOpen = id; drawEvent(id);
+  if (!$('evdlg').open) { try { $('evdlg').showModal(); } catch { $('evdlg').setAttribute('open', ''); } }
+  $('evmsgs').scrollTop = $('evmsgs').scrollHeight;
+}
+setInterval(() => { if ($('evdlg').open && S.evOpen) { const ev = S.events.find(x => x.id === S.evOpen); const el = $('evcd'); if (ev && el) { const was = el.classList.contains('live'); el.textContent = countdown(ev); if (was !== evLive(ev)) drawEvent(S.evOpen); } } }, 1000);
+setInterval(drawParties, 30000);
+$('evlist').addEventListener('click', e => { const b = e.target.closest('[data-ev]'); if (b) openEvent(b.dataset.ev); });
+$('evclose').addEventListener('click', () => $('evdlg').close());
+$('evdlg').addEventListener('click', async e => {
+  if (e.target === $('evdlg')) return $('evdlg').close();
+  const r = e.target.closest('[data-rsvp]'), j = e.target.closest('[data-join]'), d = e.target.closest('[data-delev]'), sh = e.target.closest('[data-share]');
   if (r) {
-    if (needSignIn('RSVP')) return;
+    if (needSignIn('join a party')) return;
     const on = r.getAttribute('aria-pressed') === 'true';
     const { error } = on ? await sb.from('rsvps').delete().match({ event_id: r.dataset.rsvp, user_id: S.me }) : await sb.from('rsvps').insert({ event_id: r.dataset.rsvp, user_id: S.me });
     if (error) fail(error); else refresh('rsvps');
   }
-  if (d) { const { error } = await sb.from('events').delete().eq('id', d.dataset.delev); if (error) fail(error); else refresh('events'); }
+  if (d) { const { error } = await sb.from('events').delete().eq('id', d.dataset.delev); if (error) fail(error); else { $('evdlg').close(); refresh('events'); } }
+  if (sh) {
+    const url = location.origin + location.pathname + '#party-' + sh.dataset.share;
+    try { await navigator.clipboard.writeText(url); sh.textContent = 'Link copied!'; } catch { sh.textContent = url; }
+  }
   if (j) {
     const ev = S.events.find(x => x.id === j.dataset.join); if (!ev) return;
     const i = allShows().findIndex(v => v.key === ev.video_key); if (i < 0) return;
-    let t = Math.max(0, (Date.now() - ms(ev.start_at)) / 1000), part = 0; const n = allShows()[i].parts.length;
+    let t = Math.max(0, (Date.now() - evStart(ev)) / 1000), part = 0; const n = allShows()[i].parts.length;
     if (n > 1) { part = Math.min(n - 1, Math.floor(t / 240)); t -= part * 240; }
-    showView('watch'); load(i, part, false);
-    const pl = $('player');
+    $('evdlg').close(); showView('watch'); load(i, part, false);
+    const pl = $('player'); $('theater').querySelector('.screen')?.scrollIntoView({ block: 'start' });
     pl.addEventListener('loadedmetadata', () => { if (t < pl.duration) pl.currentTime = t; pl.play().catch(() => {}); }, { once: true });
   }
+});
+$('evChatForm').addEventListener('submit', async e => {
+  e.preventDefault(); const t = $('evText').value.trim().slice(0, 300); if (!t || !S.evOpen) return;
+  if (needSignIn('chat')) return;
+  $('evText').value = '';
+  const { error } = await sb.from('video_comments').insert({ video_key: 'p-' + S.evOpen, body: t, user_id: S.me });
+  if (error) { $('evText').value = t; return fail(error); }
+  refresh('video_comments');
+});
+$('hostOpen').addEventListener('click', () => {
+  if (needSignIn('host a party')) return;
+  $('evForm').hidden = false; drawParties();
+  if (!$('evWhen').value) { const d = new Date(Date.now() + 3600e3); d.setMinutes(0, 0, 0); const pad = n => String(n).padStart(2, '0'); $('evWhen').value = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`; }
+  $('evShow').focus();
+});
+$('evCancel').addEventListener('click', () => { $('evForm').hidden = true; });
+$('evForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  if (!sb) return setStatus('The club isn’t connected yet.');
+  if (needSignIn('host a party')) return;
+  const pick = $('evShow').value, when = new Date($('evWhen').value).getTime(), note = $('evNote').value.trim().slice(0, 140) || null;
+  const anime_id = pick.startsWith('a:') ? pick.slice(2) : null, video_key = pick.startsWith('v:') ? pick.slice(2) : null;
+  if (!anime_id && !video_key) return setStatus('Pick what to watch.');
+  if (!when || when < Date.now() - 60000) return setStatus('Pick a start time in the future.');
+  if (when > Date.now() + 59 * 864e5) return setStatus('Parties can be planned up to two months ahead.');
+  const w = anime_id ? S.anime.find(a => a.id === anime_id)?.title : allShows().find(v => v.key === video_key)?.title;
+  const title = $('evTitle').value.trim().slice(0, 80) || `${w || 'Watch'} party`;
+  const { error } = await sb.from('events').insert({ title, anime_id, video_key, note, start_at: new Date(when).toISOString(), user_id: S.me });
+  if (error) return fail(error);
+  $('evTitle').value = ''; $('evNote').value = ''; $('evForm').hidden = true;
+  await refresh('events');
+  const ev = S.events.filter(x => x.user_id === S.me && x.title === title).sort((a, b) => ms(b.created_at) - ms(a.created_at))[0];
+  post('general', `🎉 Watch party: ${title}${note ? ' (' + note + ')' : ''}, ${new Date(when).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}. Join on the Watch tab!`).catch(() => {});
+  setStatus('Party scheduled. Share the invite link with friends!');
+  if (ev) openEvent(ev.id);
 });
 
 // ---------- owner tools ----------
@@ -483,9 +603,6 @@ function drawOwner(){
   const pend = S.videos.filter(v => !v.approved);
   $('vreview').innerHTML = pend.length ? pend.map(v => `<div class="oitem"><div><b>${esc(v.title)}</b><div class="note">by ${esc(nameOf(v.user_id))}${v.descr ? ' · ' + esc(v.descr) : ''}</div></div><button class="btn sm ghost" type="button" data-watch="${esc(v.id)}">Watch</button><button class="btn sm sky" type="button" data-approve-v="${esc(v.id)}">Approve</button><button class="btn sm ghost" type="button" data-reject-v="${esc(v.id)}">Reject</button></div>`).join('') : '<p class="note">Nothing to review.</p>';
   $('reports').innerHTML = S.reports.length ? S.reports.map(r => `<div class="oitem"><div><b>${esc(r.reason)}</b><div class="note">${esc(r.what || r.target_type)}${r.note ? ' · “' + esc(r.note) + '”' : ''} · reported by ${esc(nameOf(r.user_id))}</div></div>${r.target_type !== 'profile' ? `<button class="btn sm" type="button" data-rmitem="${esc(r.id)}">Remove it</button>` : `<button class="btn sm ghost" type="button" data-prof="${esc(r.target_id)}">Open profile</button>`}<button class="btn sm ghost" type="button" data-dismiss-r="${esc(r.id)}">Dismiss</button></div>`).join('') : '<p class="note">No reports.</p>';
-  const cur = $('evShow').value;
-  $('evShow').innerHTML = allShows().filter(v => !v.pending).map(v => `<option value="${esc(v.key)}">${esc(v.title)}</option>`).join('');
-  if (cur) $('evShow').value = cur;
   const cl = S.claims.filter(c => !isSup(c.user_id));
   $('claimList').innerHTML = cl.length ? cl.map(c => `<div class="claimrow"><div><b>${esc(nameOf(c.user_id))}</b><div class="note">Paid as: ${esc(c.ref)} · ${esc(fmtTime(c.created_at))}</div></div><button class="btn sm gold" type="button" data-approve="${esc(c.user_id)}">Approve</button><button class="btn sm ghost" type="button" data-dismiss="${esc(c.user_id)}">Dismiss</button></div>`).join('') : '<p class="note">Nobody is waiting.</p>';
 }
@@ -522,19 +639,6 @@ $('linkForm').addEventListener('submit', async e => {
   if (error) return fail(error);
   setStatus(v ? 'Payment link saved.' : 'Payment link removed.'); refresh('settings');
 });
-$('evForm').addEventListener('submit', async e => {
-  e.preventDefault(); if (!S.owner) return;
-  const title = $('evTitle').value.trim().slice(0, 80) || 'Watch party', key = $('evShow').value, when = new Date($('evWhen').value).getTime();
-  if (!keyOk(key)) return setStatus('Pick what to watch.');
-  if (!when || when < Date.now() - 60000) return setStatus('Pick a start time in the future.');
-  const { error } = await sb.from('events').insert({ title, video_key: key, start_at: new Date(when).toISOString() });
-  if (error) return fail(error);
-  $('evTitle').value = ''; $('evWhen').value = '';
-  const v = allShows().find(x => x.key === key);
-  post('general', `Watch party: ${title}, ${v ? v.title : ''}, starts ${new Date(when).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit', month: 'short', day: 'numeric' })}. RSVP in the theater!`, { is_host: true, video_key: key }).catch(() => {});
-  setStatus('Watch party scheduled.'); refresh('events');
-});
-
 // ---------- presence ----------
 function drawHere(){
   const list = S.peers;
@@ -575,7 +679,7 @@ const LOADERS = {
   settings: async () => { const { data } = await sb.from('settings').select('key,value'); S.payLink = (data || []).find(r => r.key === 'pay_link')?.value || ''; }
 };
 function drawAll(){
-  drawTabs(); drawMsgs(); drawShelf(); drawMembers(); drawColors(); fillForm(); drawSupport(); drawPlaylist(); drawParty(); drawOwner(); drawWelcome(); drawAuth();
+  drawTabs(); drawMsgs(); drawShelf(); drawMembers(); drawColors(); fillForm(); drawSupport(); drawPlaylist(); drawParties(); drawOwner(); drawWelcome(); drawAuth();
   if (S.peers.length) drawHere();
 }
 const timers = {};
@@ -592,6 +696,7 @@ async function loadAll(){
   S.loaded = true; drawAll();
   if (S.wantKey) { const k = S.wantKey; S.wantKey = null; watchKey(k); }
   if (location.hash === '#owner' && curView !== 'owner') route();
+  if (S.wantParty && S.events.some(x => x.id === S.wantParty)) { const id = S.wantParty; S.wantParty = null; openEvent(id); }
 }
 let live = null;
 function startLive(){
@@ -669,7 +774,7 @@ async function onSession(session){
 
 // ---------- art gallery (AniList trending, official cover art) ----------
 const GAL = {};
-const imgOk = u => /^https:\/\/s4\.anilist\.co\/[^\s"'<>()]+$/.test(String(u || ''));
+const imgOk = coverOk;
 async function loadGallery(type){
   for (const b of $('gtabs').querySelectorAll('[data-g]')) b.setAttribute('aria-selected', b.dataset.g === type);
   if (!GAL[type]) {

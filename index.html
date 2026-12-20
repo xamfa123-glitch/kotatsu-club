@@ -38,7 +38,23 @@
 <main>
 <!-- WATCH -->
 <section id="theater" class="wrap theater view" data-view="watch" aria-label="Watch">
-<div class="gallery" id="gallery">
+<div class="parties" id="parties">
+<div class="bar"><h2>Watch parties</h2><button class="btn sm" type="button" id="hostOpen">＋ Host a party</button></div>
+<p class="note" style="margin:6px 0 0">Pick a show and a time. When it starts, everyone presses play together and chats along. For shows on Netflix or Crunchyroll, everyone plays it on their own account.</p>
+<form class="card add" id="evForm" hidden style="margin-top:14px">
+<h3 style="margin:0;font-size:17px">Host a watch party</h3>
+<label for="evShow">What to watch<select id="evShow"></select></label>
+<label for="evNote">Which episodes? (optional)<input id="evNote" maxlength="140" autocomplete="off" placeholder="e.g. Episodes 1 to 3"></label>
+<div class="two">
+<label for="evWhen">Starts<input id="evWhen" type="datetime-local"></label>
+<label for="evTitle">Party name (optional)<input id="evTitle" maxlength="80" autocomplete="off" placeholder="Friday night Frieren"></label>
+</div>
+<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sky" type="submit">Schedule it</button><button class="btn ghost" type="button" id="evCancel">Cancel</button></div>
+<p class="note" id="evHint"></p>
+</form>
+<ul class="evlist" id="evlist"><li class="note">Loading parties…</li></ul>
+</div>
+<div class="gallery" id="gallery" style="margin-top:36px">
 <div class="bar"><h2>Trending art</h2><div class="tabs" role="tablist" aria-label="Art type" id="gtabs"><button type="button" role="tab" data-g="ANIME" aria-selected="true">Anime</button><button type="button" role="tab" data-g="MANGA" aria-selected="false">Manga</button></div></div>
 <a class="hero" id="ghero" hidden target="_blank" rel="noopener"></a>
 <ul class="ggrid" id="ggrid"><li class="empty">Loading artwork…</li></ul>
@@ -47,7 +63,6 @@
 <h2 style="margin-top:36px">Fan theater</h2>
 <p class="note" style="margin:6px 0 0">Anime made by members of the club. For everything else, the shelf links you to official streaming sites.</p>
 <div class="card" id="noVids" style="margin-top:16px;padding:20px" hidden><b>No videos yet.</b> <span class="note">Made your own animation? Share it below and it shows up here after a quick check.</span></div>
-<div class="card party" id="party" hidden></div>
 <div class="thgrid" id="thgrid">
 <div class="card screen">
 <div class="screenwrap"><video id="player" controls playsinline preload="metadata"></video><div id="floaty" aria-hidden="true"></div></div>
@@ -88,24 +103,26 @@
 </section></div>
 
 <!-- SHELF -->
-<div class="wrap view" data-view="shelf" hidden><section id="shelf" aria-label="Anime shelf">
+<div class="wrap view" data-view="shelf" hidden><section id="shelf" aria-label="Anime library">
 <div class="card shelfbox">
-<div class="bar"><h2>Shelf <span class="note" style="font-family:Inter,sans-serif;font-size:15px">(<span id="nAnime">0</span>)</span></h2><button class="btn sm ghost" type="button" id="pickBtn">Pick for me</button></div>
-<div class="shelftools"><label class="sr" for="sq">Search the shelf</label><input id="sq" type="search" placeholder="Search the shelf" autocomplete="off">
+<div class="bar"><h2>Library <span class="note" style="font-family:Inter,sans-serif;font-size:15px">(<span id="nAnime">0</span>)</span></h2><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" type="button" id="addOpen">＋ Add anime</button><button class="btn sm ghost" type="button" id="pickBtn">Pick for me</button></div></div>
+<div class="shelftools"><label class="sr" for="sq">Search the library</label><input id="sq" type="search" placeholder="Search the library" autocomplete="off">
+<label class="sr" for="sst">Status</label><select id="sst"><option value="">Everything</option><option>Watching</option><option>Finished</option><option>Want to watch</option></select>
 <label class="sr" for="sg">Genre</label><select id="sg"><option value="">All genres</option><option>Action</option><option>Fantasy</option><option>Romance</option><option>Slice of life</option><option>Sci-fi</option><option>Comedy</option><option>Horror</option><option>Sports</option><option>Mystery</option></select>
-<label class="sr" for="ss">Sort</label><select id="ss"><option value="liked">Most liked</option><option value="new">Newest</option><option value="score">Best rated</option></select></div>
-<ul id="list"><li class="empty">Loading the shelf…</li></ul>
+<label class="sr" for="ss">Sort</label><select id="ss"><option value="liked">Most liked</option><option value="new">Newest</option><option value="score">Best rated</option><option value="az">A to Z</option></select></div>
+<ul id="list" class="lib"><li class="empty">Loading the library…</li></ul>
 </div>
 <details class="card more" id="addMore"><summary>＋ Add an anime</summary>
 <form class="add" id="addForm">
-<label for="atitle">Title<input id="atitle" autocomplete="off" maxlength="120" placeholder="e.g. Mob Psycho 100"></label>
+<label for="atitle">Find it<input id="atitle" type="search" autocomplete="off" maxlength="120" placeholder="Type a title, e.g. Frieren"></label>
+<ul class="ggrid pickgrid" id="aresults" aria-label="Search results"></ul>
 <div class="two">
 <label for="agenre">Genre<select id="agenre"><option>Action</option><option>Fantasy</option><option>Romance</option><option>Slice of life</option><option>Sci-fi</option><option>Comedy</option><option>Horror</option><option>Sports</option><option>Mystery</option></select></label>
 <label for="astatus">I am<select id="astatus"><option>Watching</option><option>Finished</option><option>Want to watch</option></select></label>
 </div>
 <label for="awhy">Why watch it? (optional)<input id="awhy" autocomplete="off" maxlength="140" placeholder="One line that would sell it to a friend"></label>
-<button class="btn sky" type="submit">Add to the shelf</button>
-<p class="note">Posters, scores and episode counts come from <a href="https://anilist.co" target="_blank" rel="noopener">AniList</a>.</p>
+<button class="btn sky" type="submit" id="addBtn">Add to the library</button>
+<p class="note">Covers, scores and episode counts come from <a href="https://anilist.co" target="_blank" rel="noopener">AniList</a>.</p>
 </form></details>
 </section></div>
 
@@ -182,13 +199,6 @@
 <div class="olist" id="vreview"><p class="note">Nothing to review.</p></div>
 <h3 style="margin:8px 0 0;font-size:16px">Reported</h3>
 <div class="olist" id="reports"><p class="note">No reports.</p></div>
-<h3 style="margin:8px 0 0;font-size:16px">Plan a watch party</h3>
-<form id="evForm" style="display:flex;flex-direction:column;gap:10px">
-<label for="evTitle">Title<input id="evTitle" maxlength="80" autocomplete="off" placeholder="Friday watch party"></label>
-<label for="evShow">What to watch<select id="evShow"></select></label>
-<label for="evWhen">Starts<input id="evWhen" type="datetime-local"></label>
-<button class="btn sm sky" type="submit">Schedule it</button>
-</form>
 <h3 style="margin:8px 0 0;font-size:16px">Supporters waiting for approval</h3>
 <p class="note">Check each name against your Stripe payments before approving.</p>
 <div class="olist" id="claimList"><p class="note">Nobody is waiting.</p></div>
@@ -215,6 +225,13 @@
 <label for="rNote">Note for the owner (optional)<input id="rNote" maxlength="200" autocomplete="off"></label>
 <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" type="submit">Send report</button><button class="btn ghost" type="button" id="rCancel">Cancel</button></div>
 </form></dialog>
+
+<dialog id="evdlg" aria-label="Watch party"><div id="evbody"></div>
+<div class="evchat"><h3>Party chat</h3><ul id="evmsgs"></ul>
+<form class="vcform" id="evChatForm"><label class="sr" for="evText">Message</label><input id="evText" autocomplete="off" maxlength="300" placeholder="Say something"><button class="btn sm" type="submit">Send</button></form></div>
+<button class="x" type="button" id="evclose" aria-label="Close">×</button></dialog>
+
+<dialog id="adlg" aria-label="Anime details"><div id="abody"></div><button class="x" type="button" id="aclose" aria-label="Close">×</button></dialog>
 
 <dialog id="pdlg" aria-label="Member profile"><div id="pbody"></div><button class="x" type="button" id="pclose" aria-label="Close">×</button></dialog>
 
