@@ -573,7 +573,7 @@ function drawEvent(id){
   const t = encodeURIComponent(w.title);
   const how = w.kind === 'video'
     ? (live ? `<button class="btn sky" type="button" data-join="${esc(ev.id)}">▶ Join and play in sync</button>` : '<span class="note">It plays right here on the site. Come back when the countdown ends.</span>')
-    : `<span class="note">${live ? 'Press play now' : 'When the countdown hits zero, press play'}${ev.note ? ' on ' + esc(ev.note) : ''} on your streaming service:</span><span class="ww"><a href="https://www.justwatch.com/us/search?q=${t}" target="_blank" rel="noopener">Where to stream</a><a href="https://www.crunchyroll.com/search?q=${t}" target="_blank" rel="noopener">Crunchyroll</a><a href="https://www.netflix.com/search?q=${t}" target="_blank" rel="noopener">Netflix</a></span>`;
+    : `<div class="sync" id="evsync">${syncHtml(ev)}</div><span class="note">${live ? 'Press play now' : 'When the countdown hits zero, press play'}${ev.note ? ' on ' + esc(ev.note) : ''} on your streaming service:</span><span class="ww"><a href="https://www.justwatch.com/us/search?q=${t}" target="_blank" rel="noopener">Where to stream</a><a href="https://www.crunchyroll.com/search?q=${t}" target="_blank" rel="noopener">Crunchyroll</a><a href="https://www.netflix.com/search?q=${t}" target="_blank" rel="noopener">Netflix</a></span>`;
   $('evbody').innerHTML = `<div class="evtop">${coverHtml(w)}<div class="info"><h3>${esc(ev.title)}</h3><span class="note">${esc(w.title)}${ev.note ? ' · ' + esc(ev.note) : ''}</span><span class="note">${esc(whenText(ev))} · hosted by <button class="nm" type="button" data-prof="${esc(ev.user_id)}" style="font-size:inherit">${esc(nameOf(ev.user_id))}</button></span><span class="bigcd${live ? ' live' : ''}" id="evcd">${esc(countdown(ev))}</span>${how}<span class="note">${going.length} going${going.length ? ': ' + going.slice(0, 8).map(r => esc(nameOf(r.user_id))).join(', ') + (going.length > 8 ? '…' : '') : ''}</span><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ${me ? 'ghost' : ''} sm" type="button" data-rsvp="${esc(ev.id)}" aria-pressed="${me}">${me ? 'Going ✓' : "I'm in"}</button><button class="btn ghost sm" type="button" data-share="${esc(ev.id)}">Copy invite link</button>${S.me && (ev.user_id === S.me || S.owner) ? `<button class="del" type="button" data-delev="${esc(ev.id)}">Cancel party</button>` : ''}</div></div></div>`;
   const k = 'p-' + ev.id, cs = S.vcomments.filter(c => c.video_key === k).slice(-100), box = $('evmsgs');
   const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
@@ -581,12 +581,50 @@ function drawEvent(id){
   if (atBottom) box.scrollTop = box.scrollHeight;
   $('evText').placeholder = S.me ? 'Say something' : 'Sign in to chat';
 }
+// ---------- synced watch party clock (each person plays on their own streaming service) ----------
+const SYNC = {}; // event id -> { ep, pos (seconds), playing, rec (local ms when pos was true), by, msg }
+const isPartyHost = id => { const ev = S.events.find(x => x.id === id); return !!(ev && S.me && (ev.user_id === S.me || S.owner)); };
+const mmss = t => { t = Math.max(0, Math.floor(t)); const h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, s = t % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s).padStart(2, '0'); };
+const syncPos = st => st.pos + (st.playing ? (Date.now() - st.rec) / 1000 : 0);
+function sendSync(id){ const st = SYNC[id]; if (!st) return; lobby?.send({ type: 'broadcast', event: 'psync', payload: { id, ep: st.ep, pos: syncPos(st), playing: st.playing, msg: st.msg || '' } }); }
+function gotSync(d){
+  if (!d || typeof d.id !== 'string' || !S.events.some(x => x.id === d.id) || SYNC[d.id]?.mine) return;
+  const old = SYNC[d.id], pos = Number(d.pos);
+  if (!Number.isFinite(pos) || pos < 0 || pos > 86400) return;
+  const st = { ep: String(d.ep || '').slice(0, 20), pos, playing: !!d.playing, rec: Date.now(), msg: String(d.msg || '').slice(0, 80) };
+  const changed = !old || old.playing !== st.playing || old.ep !== st.ep || Math.abs(syncPos(old) - pos) > 4;
+  SYNC[d.id] = st;
+  if (changed && $('evdlg').open && S.evOpen === d.id) { drawSyncBox(); if (navigator.vibrate) navigator.vibrate(120); }
+}
+function syncHtml(ev){
+  const st = SYNC[ev.id], host = isPartyHost(ev.id);
+  const clock = st ? `<span class="sclock${st.playing ? ' on' : ''}"><b id="sclock">${st.playing ? '▶' : '⏸'} ${mmss(syncPos(st))}</b>${st.ep ? ` · Episode ${esc(st.ep)}` : ''}</span><span class="note">${st.msg ? esc(st.msg) : st.playing ? 'Playing. Match this time on your own player.' : 'Paused. Pause yours at this time too.'}</span>`
+    : `<span class="note">${host ? 'You’re the host. Use the controls to keep everyone in sync.' : 'Waiting for the host to start the episode clock…'}</span>`;
+  const ctl = host ? `<div class="sctl"><label class="sr" for="sep">Episode</label><input id="sep" placeholder="Episode #" maxlength="20" value="${esc(st?.ep || '')}"><button class="btn sm sky" type="button" data-sync="start">▶ Start from 0:00</button><button class="btn sm ghost" type="button" data-sync="${st?.playing ? 'pause' : 'resume'}">${st?.playing ? '⏸ Pause' : '▶ Resume'}</button><button class="btn sm ghost" type="button" data-sync="back">−10s</button><button class="btn sm ghost" type="button" data-sync="fwd">+10s</button><label class="sr" for="sat">Jump to</label><input id="sat" placeholder="12:34" maxlength="8" inputmode="numeric"><button class="btn sm ghost" type="button" data-sync="jump">Jump</button></div>` : '';
+  return `<b>Episode clock</b>${clock}${ctl}`;
+}
+function drawSyncBox(){ const ev = S.events.find(x => x.id === S.evOpen), box = $('evsync'); if (ev && box) { const a = document.activeElement?.id; box.innerHTML = syncHtml(ev); if (a === 'sep' || a === 'sat') $(a)?.focus(); } }
+function tickSync(){ const st = SYNC[S.evOpen], el = $('sclock'); if (st && el) el.textContent = (st.playing ? '▶ ' : '⏸ ') + mmss(syncPos(st)); }
+setInterval(() => { for (const id of Object.keys(SYNC)) if (SYNC[id].mine) sendSync(id); }, 5000);
+$('evdlg').addEventListener('click', e => {
+  const b = e.target.closest('[data-sync]'); if (!b || !isPartyHost(S.evOpen)) return;
+  const id = S.evOpen, prev = SYNC[id], ep = ($('sep')?.value || '').trim().slice(0, 20);
+  let pos = prev ? syncPos(prev) : 0, playing = prev ? prev.playing : false, msg = '';
+  const a = b.dataset.sync;
+  if (a === 'start') { pos = 0; playing = true; msg = `Press play now${ep ? ' on episode ' + ep : ''}!`; }
+  else if (a === 'pause') { playing = false; msg = `Host paused at ${mmss(pos)}. Pause now.`; }
+  else if (a === 'resume') { playing = true; msg = `Resume now from ${mmss(pos)}!`; }
+  else if (a === 'back' || a === 'fwd') { pos = Math.max(0, pos + (a === 'fwd' ? 10 : -10)); msg = `Jump to ${mmss(pos)}.`; }
+  else if (a === 'jump') { const m = /^(?:(\d+):)?(\d{1,3}):(\d{2})$/.exec(($('sat')?.value || '').trim()); if (!m) return setStatus('Type a time like 12:34.'); pos = (+m[1] || 0) * 3600 + +m[2] * 60 + +m[3]; msg = `Jump to ${mmss(pos)}.`; }
+  SYNC[id] = { ep, pos, playing, rec: Date.now(), msg, mine: true };
+  sendSync(id); drawSyncBox();
+});
 function openEvent(id){
-  S.evOpen = id; drawEvent(id);
+  S.evOpen = id; drawEvent(id); if (!SYNC[id]) lobby?.send({ type: 'broadcast', event: 'psyncask', payload: { id } });
   if (!$('evdlg').open) { try { $('evdlg').showModal(); } catch { $('evdlg').setAttribute('open', ''); } }
   $('evmsgs').scrollTop = $('evmsgs').scrollHeight;
 }
-setInterval(() => { if ($('evdlg').open && S.evOpen) { const ev = S.events.find(x => x.id === S.evOpen); const el = $('evcd'); if (ev && el) { const was = el.classList.contains('live'); el.textContent = countdown(ev); if (was !== evLive(ev)) drawEvent(S.evOpen); } } }, 1000);
+setInterval(() => { if ($('evdlg').open && S.evOpen) { tickSync(); const ev = S.events.find(x => x.id === S.evOpen); const el = $('evcd'); if (ev && el) { const was = el.classList.contains('live'); el.textContent = countdown(ev); if (was !== evLive(ev)) drawEvent(S.evOpen); } } }, 1000);
 setInterval(drawParties, 30000);
 $('evlist').addEventListener('click', e => { const b = e.target.closest('[data-ev]'); if (b) openEvent(b.dataset.ev); });
 $('evclose').addEventListener('click', () => $('evdlg').close());
@@ -718,6 +756,8 @@ function startLobby(){
     drawHere();
   });
   lobby.on('broadcast', { event: 'react' }, ({ payload: d }) => { if (d && d.k === TV.key && Number.isInteger(d.e) && d.e >= 0 && d.e < REACTS.length) floatUp(d.e); });
+  lobby.on('broadcast', { event: 'psync' }, ({ payload: d }) => gotSync(d));
+  lobby.on('broadcast', { event: 'psyncask' }, ({ payload: d }) => { if (d && SYNC[d.id]?.mine) sendSync(d.id); });
   lobby.subscribe(s => { if (s === 'SUBSCRIBED') track(); });
 }
 

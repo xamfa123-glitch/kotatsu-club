@@ -294,3 +294,8 @@ button.hero{width:100%;padding:0;font:inherit;cursor:pointer;text-align:left}
 .epform{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;align-items:center}
 .epform input{flex:1 1 120px;min-width:0}
 .epform .note{flex-basis:100%}
+.sync{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border:1px solid rgba(255,255,255,.12);border-radius:12px;margin:6px 0}
+.sclock{font-size:22px;font-variant-numeric:tabular-nums}
+.sclock.on b{color:var(--sky)}
+.sctl{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.sctl input{width:96px;min-width:0}
