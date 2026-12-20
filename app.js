@@ -29,7 +29,7 @@ const S = {
   me: null, email: '', owner: false, banned: false,
   roles: {}, profiles: {}, msgs: {}, anime: [], likes: [], videos: [], vlikes: [], vcomments: [],
   events: [], rsvps: [], reports: [], claims: [], payLink: '', mediaBase: '', subs: {}, subLink: '', portalLink: '',
-  eps: [],
+  eps: [], ulist: [], polls: [], pvotes: [], wvotes: [], sugs: [], svotes: [], replyTo: null,
   room: 'general', peers: [], roomCount: {}, profFilled: false, loaded: false
 };
 const TV = { show: 0, part: 0, key: null };
@@ -58,7 +58,7 @@ function fail(err){
 }
 
 // ---------- views / routing ----------
-const VIEWS = ['watch', 'chat', 'shelf', 'me', 'owner'];
+const VIEWS = ['watch', 'chat', 'shelf', 'club', 'me', 'owner'];
 const ALIAS = { theater: 'watch', talk: 'chat', members: 'me', support: 'me', rules: 'me', top: 'watch' };
 function showView(v){
   if (!VIEWS.includes(v) || (v === 'owner' && !S.owner)) v = 'watch';
@@ -66,6 +66,7 @@ function showView(v){
   for (const el of document.querySelectorAll('[data-view]')) el.hidden = el.dataset.view !== v;
   for (const a of document.querySelectorAll('[data-tab]')) { if (a.dataset.tab === v) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
   if (v === 'chat') { drawMsgs.stick = true; drawMsgs(); }
+  if (v === 'club' && S.loaded) drawClub();
   drawTabs();
   scrollTo(0, 0);
 }
@@ -105,7 +106,8 @@ function drawMsgs(){
   box.innerHTML = list.map(m => {
     const host = m.is_host, n = host ? 'Kotatsu Host' : nameOf(m.user_id), c = host ? '#FFD66B' : colOf(m.user_id);
     const canDel = S.me && (m.user_id === S.me || S.owner);
-    return `<li><div class="av" aria-hidden="true" style="background:${c}">${esc(n[0].toUpperCase())}</div><div style="flex:1;min-width:0"><div class="who">${host ? `<b>${esc(n)}</b>` : `<button class="nm" type="button" data-prof="${esc(m.user_id)}">${esc(n)}</button>${isSup(m.user_id) ? CHIP : ''}${isCreator(m.user_id) ? CCHIP : ''}`}<time datetime="${esc(m.created_at)}">${esc(fmtTime(m.created_at))}</time>${canDel ? `<button class="del" type="button" data-del="${esc(m.id)}" aria-label="Delete message">Delete</button>` : ''}${S.me && m.user_id !== S.me && !host ? `<button class="rep" type="button" data-report="message:${esc(m.id)}" data-what="${esc('Message: ' + m.body.slice(0, 80))}">Report</button>` : ''}</div>${m.spoiler ? `<details class="sp"><summary>Spoiler, tap to show</summary><p class="txt">${esc(m.body)}</p></details>` : `<p class="txt">${esc(m.body)}</p>`}${m.video_key && keyOk(m.video_key) ? `<button class="watchbtn" type="button" data-watch="${esc(m.video_key)}">▶ Watch now</button>` : ''}</div></li>`;
+    const mine = mentionsMe(m) || (m.reply_to && Object.values(S.msgs).flat().some(x => x.id === m.reply_to && x.user_id === S.me && m.user_id !== S.me));
+    return `<li${mine ? ' class="tome"' : ''}><div class="av" aria-hidden="true" style="background:${c}">${esc(n[0].toUpperCase())}</div><div style="flex:1;min-width:0"><div class="who">${host ? `<b>${esc(n)}</b>` : `<button class="nm" type="button" data-prof="${esc(m.user_id)}">${esc(n)}</button>${isSup(m.user_id) ? CHIP : ''}${isCreator(m.user_id) ? CCHIP : ''}`}<time datetime="${esc(m.created_at)}">${esc(fmtTime(m.created_at))}</time>${S.me && !S.banned ? `<button class="rep" type="button" data-reply="${esc(m.id)}">Reply</button>` : ''}${canDel ? `<button class="del" type="button" data-del="${esc(m.id)}" aria-label="Delete message">Delete</button>` : ''}${S.me && m.user_id !== S.me && !host ? `<button class="rep" type="button" data-report="message:${esc(m.id)}" data-what="${esc('Message: ' + m.body.slice(0, 80))}">Report</button>` : ''}</div>${quoteHtml(m)}${m.spoiler ? `<details class="sp"><summary>Spoiler, tap to show</summary><p class="txt">${bodyHtml(m.body)}</p></details>` : `<p class="txt">${bodyHtml(m.body)}</p>`}${m.video_key && keyOk(m.video_key) ? `<button class="watchbtn" type="button" data-watch="${esc(m.video_key)}">▶ Watch now</button>` : ''}</div></li>`;
   }).join('');
   if (atBottom || drawMsgs.stick) { box.scrollTop = box.scrollHeight; drawMsgs.stick = false; }
 }
@@ -144,7 +146,8 @@ $('sendForm').addEventListener('submit', async e => {
   if (text === S.lastText && Date.now() - (S.lastSent || 0) < 30000) return setStatus('You just sent that.');
   const spoiler = $('spoil').checked;
   $('msg').value = ''; $('spoil').checked = false; drawMsgs.stick = true;
-  try { await post(S.room, text, spoiler ? { spoiler: true } : {}); S.lastText = text; S.lastSent = Date.now(); setStatus(''); }
+  const extra = { ...(spoiler ? { spoiler: true } : {}), ...(S.replyTo ? { reply_to: S.replyTo } : {}) };
+  try { await post(S.room, text, extra); S.lastText = text; S.lastSent = Date.now(); S.replyTo = null; drawReplyBar(); setStatus(''); }
   catch (err) { $('msg').value = text; fail(err); }
 });
 $('msgs').addEventListener('click', async e => {
@@ -185,7 +188,7 @@ function drawShelf(){
 function drawDetail(id){
   const a = shelfRows().find(x => x.id === id); if (!a) { $('adlg').close(); return; }
   const t = encodeURIComponent(a.title), mineRow = S.me && (a.user_id === S.me || S.owner);
-  $('abody').innerHTML = `<div class="adet">${coverOk(a.cover_url) ? `<img alt="${esc(a.title)} cover" src="${esc(a.cover_url)}">` : `<div class="ph" aria-hidden="true" style="background:${col(a.title)}">${esc(a.title[0].toUpperCase())}</div>`}<div class="info"><h3>${esc(a.title)}</h3>${aniLine(a)}${a.why ? `<span class="why">“${esc(a.why)}”</span>` : ''}<span class="note">${esc(a.genre)} · ${esc(a.status)} · added by <button class="nm" type="button" data-prof="${esc(a.user_id)}" style="font-size:inherit">${esc(nameOf(a.user_id))}</button></span>${watchLinks(t)}${epBlock(a.anilist_id, a.title)}<div class="acts"><button class="like" type="button" data-like="${esc(a.id)}" aria-pressed="${a.liked}" aria-label="${a.liked ? 'Unlike' : 'Like'} ${esc(a.title)}"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" fill="${a.liked ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>${a.n}</button>${mineRow ? `<button class="del" type="button" data-rm="${esc(a.id)}">Remove from library</button>` : S.me ? `<button class="rep" type="button" data-report="anime:${esc(a.id)}" data-what="${esc('Library entry: ' + a.title)}">Report</button>` : ''}</div></div></div>`;
+  $('abody').innerHTML = `<div class="adet">${coverOk(a.cover_url) ? `<img alt="${esc(a.title)} cover" src="${esc(a.cover_url)}">` : `<div class="ph" aria-hidden="true" style="background:${col(a.title)}">${esc(a.title[0].toUpperCase())}</div>`}<div class="info"><h3>${esc(a.title)}</h3>${aniLine(a)}${a.why ? `<span class="why">“${esc(a.why)}”</span>` : ''}<span class="note">${esc(a.genre)} · ${esc(a.status)} · added by <button class="nm" type="button" data-prof="${esc(a.user_id)}" style="font-size:inherit">${esc(nameOf(a.user_id))}</button></span>${watchLinks(t)}${listBlock(a)}${epBlock(a.anilist_id, a.title)}<div class="acts"><button class="like" type="button" data-like="${esc(a.id)}" aria-pressed="${a.liked}" aria-label="${a.liked ? 'Unlike' : 'Like'} ${esc(a.title)}"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" fill="${a.liked ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>${a.n}</button>${mineRow ? `<button class="del" type="button" data-rm="${esc(a.id)}">Remove from library</button>` : S.me ? `<button class="rep" type="button" data-report="anime:${esc(a.id)}" data-what="${esc('Library entry: ' + a.title)}">Report</button>` : ''}</div></div></div>`;
 }
 for (const id of ['sq', 'sg', 'ss', 'sst']) $(id).addEventListener('input', drawShelf);
 $('list').addEventListener('click', e => {
@@ -288,7 +291,7 @@ function card(id){
   const r = S.roles[id] || {};
   const adminBtns = S.owner && id !== S.me ? `<p style="margin:12px 0 0"><button class="btn sm ghost" type="button" data-ban="${esc(id)}" data-on="${r.banned ? 0 : 1}">${r.banned ? 'Unban' : 'Ban from posting'}</button></p>` : '';
   const rep = S.me && id !== S.me ? `<button class="rep" type="button" data-report="profile:${esc(id)}" data-what="${esc('Profile: ' + n)}">Report</button>` : '';
-  return `<div class="pcard"><div class="ban" style="background:${c}"></div><div class="in"><div class="av" aria-hidden="true" style="background:${c}">${esc(n[0].toUpperCase())}</div><h3>${esc(n)}${isSup(id) ? CHIP : ''}${isCreator(id) ? CCHIP : ''}${r.banned ? ' <span class="note">(banned)</span>' : ''}</h3>${isSup(id) && p.fav ? `<p class="chip" style="margin:6px 0 0">Pinned: ${esc(p.fav)}</p>` : ''}${p.bio ? `<p class="bio">${esc(p.bio)}</p>` : ''}<dl>${isSup(id) ? '' : row('Favourite anime', p.fav)}${row('Watching right now', p.watching)}${row('Favourite genre', p.genre)}</dl><p class="cnt">${msgs} recent messages · ${shows} shows added ${rep}</p>${adminBtns}</div></div>`;
+  return `<div class="pcard"><div class="ban" style="background:${c}"></div><div class="in"><div class="av" aria-hidden="true" style="background:${c}">${esc(n[0].toUpperCase())}</div><h3>${esc(n)}${isSup(id) ? CHIP : ''}${isCreator(id) ? CCHIP : ''}${r.banned ? ' <span class="note">(banned)</span>' : ''}</h3>${isSup(id) && p.fav ? `<p class="chip" style="margin:6px 0 0">Pinned: ${esc(p.fav)}</p>` : ''}${p.bio ? `<p class="bio">${esc(p.bio)}</p>` : ''}<dl>${isSup(id) ? '' : row('Favourite anime', p.fav)}${row('Watching right now', p.watching)}${row('Favourite genre', p.genre)}</dl>${badgeHtml(id)}${profileList(id)}<p class="cnt">${msgs} recent messages · ${shows} shows added ${rep}</p>${adminBtns}</div></div>`;
 }
 function drawMembers(){
   if (!S.loaded) { $('memlist').innerHTML = `<li class="empty">${sb ? 'Loading members…' : 'Members show up once the club is connected.'}</li>`; return; }
@@ -789,6 +792,243 @@ document.addEventListener('submit', async e => {
   if (error) return fail(error); f.reset(); setStatus('Episode added.'); refresh('episodes');
 });
 
+
+// ---------- my anime list + ratings ----------
+const LSTAT = ['Watching', 'Finished', 'Plan to watch', 'Dropped'];
+const myEntry = aid => S.ulist.find(r => r.user_id === S.me && r.anime_id === aid);
+function clubRating(aid){ const rs = S.ulist.filter(r => r.anime_id === aid && Number.isInteger(r.rating)); return rs.length ? { avg: rs.reduce((n, r) => n + r.rating, 0) / rs.length, n: rs.length } : null; }
+function listBlock(a){
+  const e = S.me ? myEntry(a.id) : null, cr = clubRating(a.id), watchers = S.ulist.filter(r => r.anime_id === a.id && r.status === 'Watching').length;
+  const stats = `<span class="note">${cr ? `Club rating ★ ${cr.avg.toFixed(1)}/10 from ${cr.n}` : 'No club ratings yet'}${watchers ? ` · ${watchers} watching now` : ''}</span>`;
+  if (!S.me) return `<div class="mylist">${stats}</div>`;
+  return `<div class="mylist">${stats}<div class="mlrow"><label>My list<select data-lstat="${esc(a.id)}"><option value="">Not on my list</option>${LSTAT.map(s => `<option${e?.status === s ? ' selected' : ''}>${s}</option>`).join('')}</select></label><label>My rating<select data-lrate="${esc(a.id)}"><option value="">–</option>${[10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map(n => `<option value="${n}"${e?.rating === n ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div></div>`;
+}
+document.addEventListener('change', async e => {
+  const s = e.target.closest('[data-lstat],[data-lrate]'); if (!s || !sb) return;
+  if (needSignIn('keep a list')) return;
+  const aid = s.dataset.lstat || s.dataset.lrate, cur = myEntry(aid);
+  const status = s.dataset.lstat ? s.value : (cur?.status || 'Finished');
+  const rating = s.dataset.lrate ? (s.value ? +s.value : null) : (cur?.rating ?? null);
+  const r = s.dataset.lstat && !s.value
+    ? await sb.from('user_list').delete().match({ user_id: S.me, anime_id: aid })
+    : await sb.from('user_list').upsert({ user_id: S.me, anime_id: aid, status, rating, updated_at: new Date().toISOString() }, { onConflict: 'user_id,anime_id' });
+  if (r.error) return fail(r.error);
+  setStatus(s.dataset.lstat && !s.value ? 'Removed from your list.' : 'Saved to your list.'); refresh('user_list');
+});
+function profileList(id){
+  const rows = S.ulist.filter(r => r.user_id === id).map(r => ({ ...r, a: S.anime.find(x => x.id === r.anime_id) })).filter(r => r.a);
+  if (!rows.length) return '';
+  const grp = LSTAT.map(s => { const l = rows.filter(r => r.status === s); return l.length ? `<dt>${s} (${l.length})</dt><dd>${l.slice(0, 6).map(r => `${esc(r.a.title)}${r.rating ? ` <span class="note">★${r.rating}</span>` : ''}`).join(', ')}${l.length > 6 ? '…' : ''}</dd>` : ''; }).join('');
+  return `<dl class="plist">${grp}</dl>`;
+}
+
+// ---------- badges ----------
+const BADGES = [
+  ['👑', 'Owner', 'Runs the club', id => !!S.roles[id]?.admin],
+  ['🌱', 'Early member', 'Joined in the club’s first month', id => { const p = S.profiles[id]; return !!p && ms(p.created_at) < ms('2027-01-20'); }],
+  ['📚', 'Librarian', 'Added 10 anime to the library', id => S.anime.filter(a => a.user_id === id).length >= 10],
+  ['⭐', 'Critic', 'Rated 10 anime', id => S.ulist.filter(r => r.user_id === id && r.rating).length >= 10],
+  ['🎉', 'Party host', 'Hosted a watch party', id => S.events.some(e => e.user_id === id)],
+  ['🎟️', 'Party animal', 'Joined 5 watch parties', id => S.rsvps.filter(r => r.user_id === id).length >= 5],
+  ['💬', 'Chatterbox', 'Sent 50 messages', id => Object.values(S.msgs).flat().filter(m => m.user_id === id && !m.is_host).length >= 50],
+  ['🎬', 'Filmmaker', 'Shared their own video', id => S.videos.some(v => v.user_id === id && v.approved)],
+  ['💡', 'Idea maker', 'Suggested something for the site', id => S.sugs.some(s => s.user_id === id)],
+  ['🗳️', 'Voter', 'Voted in a poll or Pick of the week', id => S.pvotes.some(v => v.user_id === id) || S.wvotes.some(v => v.user_id === id)]
+];
+const badgesOf = id => BADGES.filter(b => { try { return b[3](id); } catch { return false; } });
+const badgeHtml = id => { const bs = badgesOf(id); return bs.length ? `<p class="badges">${bs.map(b => `<span class="bdg" title="${esc(b[2])}">${b[0]} ${esc(b[1])}</span>`).join('')}</p>` : ''; };
+
+// ---------- chat replies and @mentions ----------
+const myNick = () => (prof(S.me).nick || '').trim();
+const mentionsMe = m => { const n = myNick(); return !!(S.me && n && m.user_id !== S.me && new RegExp('(^|\\W)@' + n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\w])', 'i').test(m.body)); };
+function bodyHtml(t){
+  const nicks = new Set(Object.values(S.profiles).map(p => (p.nick || '').toLowerCase()).filter(Boolean));
+  return esc(t).replace(/(^|[\s(])@([\p{L}\p{N}_.-]{1,30})/gu, (all, pre, n) => nicks.has(n.toLowerCase()) ? `${pre}<b class="at">@${n}</b>` : all);
+}
+function quoteHtml(m){
+  if (!m.reply_to) return '';
+  const o = Object.values(S.msgs).flat().find(x => x.id === m.reply_to);
+  return `<div class="quote">↪ ${o ? `<b>${esc(o.is_host ? 'Kotatsu Host' : nameOf(o.user_id))}</b> ${o.spoiler ? '(spoiler)' : esc(o.body.slice(0, 90))}` : 'an earlier message'}</div>`;
+}
+function drawReplyBar(){
+  const bar = $('replyBar'), o = S.replyTo && Object.values(S.msgs).flat().find(x => x.id === S.replyTo);
+  if (!o) { S.replyTo = null; bar.hidden = true; return; }
+  bar.hidden = false; $('replyWho').textContent = `Replying to ${o.is_host ? 'Kotatsu Host' : nameOf(o.user_id)}: ${o.spoiler ? '(spoiler)' : o.body.slice(0, 60)}`;
+}
+$('replyX').addEventListener('click', () => { S.replyTo = null; drawReplyBar(); });
+$('msgs').addEventListener('click', e => {
+  const r = e.target.closest('[data-reply]'); if (!r) return;
+  if (needSignIn('reply')) return;
+  S.replyTo = +r.dataset.reply; drawReplyBar();
+  const m = Object.values(S.msgs).flat().find(x => x.id === S.replyTo), inp = $('msg');
+  if (m && !m.is_host && m.user_id !== S.me && prof(m.user_id).nick && !inp.value.includes('@' + prof(m.user_id).nick)) inp.value = `@${prof(m.user_id).nick} ` + inp.value;
+  inp.focus();
+});
+
+// ---------- notifications ----------
+let nseen = 0; try { nseen = +localStorage.getItem('kc-nseen') || 0; } catch {}
+const notified = new Set(); try { for (const k of JSON.parse(localStorage.getItem('kc-notified') || '[]')) notified.add(k); } catch {}
+function notes(){
+  if (!S.me) return [];
+  const out = [], all = Object.values(S.msgs).flat(), mine = new Set(all.filter(m => m.user_id === S.me).map(m => m.id)), room = r => ROOMS.find(x => x.id === r)?.name || r;
+  for (const m of all) {
+    if (m.user_id === S.me || m.is_host) continue;
+    if (m.reply_to && mine.has(m.reply_to)) out.push({ k: 'r' + m.id, t: ms(m.created_at), text: `${nameOf(m.user_id)} replied to you in #${room(m.room)}: ${m.spoiler ? '(spoiler)' : m.body.slice(0, 80)}`, href: '#chat', room: m.room });
+    else if (mentionsMe(m)) out.push({ k: 'm' + m.id, t: ms(m.created_at), text: `${nameOf(m.user_id)} mentioned you in #${room(m.room)}: ${m.spoiler ? '(spoiler)' : m.body.slice(0, 80)}`, href: '#chat', room: m.room });
+  }
+  const going = new Set(S.rsvps.filter(r => r.user_id === S.me).map(r => r.event_id));
+  for (const ev of S.events) {
+    const st = evStart(ev), w = evWhat(ev); if (!w) continue;
+    if ((going.has(ev.id) || ev.user_id === S.me) && st - Date.now() < 15 * 60e3 && st + 3 * 3600e3 > Date.now()) out.push({ k: 'p' + ev.id, t: Math.min(st - 10 * 60e3, Date.now()), text: st > Date.now() ? `“${ev.title}” starts in ${Math.max(1, Math.round((st - Date.now()) / 60e3))} min` : `“${ev.title}” is on now. Join the room!`, href: '#party-' + ev.id });
+    else if (ev.user_id !== S.me && ev.created_at && st > Date.now()) out.push({ k: 'n' + ev.id, t: ms(ev.created_at), text: `${nameOf(ev.user_id)} is hosting “${ev.title}” (${w.title})`, href: '#party-' + ev.id });
+  }
+  for (const s of S.sugs) if (s.user_id === S.me && s.status !== 'new') out.push({ k: 's' + s.id + s.status, t: ms(s.created_at) + 1, text: `Your idea “${s.title}” was marked ${s.status}.`, href: '#club' });
+  for (const p of S.polls) if (p.user_id !== S.me && ms(p.closes_at) > Date.now()) out.push({ k: 'q' + p.id, t: ms(p.created_at), text: `New poll: ${p.question}`, href: '#club' });
+  return out.sort((a, b) => b.t - a.t).slice(0, 40);
+}
+function drawBell(){
+  const list = notes(), fresh = list.filter(n => n.t > nseen && !(n.k[0] === 's' && notified.has('seen:' + n.k)));
+  $('bellBtn').hidden = !S.me; $('bellBadge').hidden = !fresh.length; $('bellBadge').textContent = fresh.length > 9 ? '9+' : fresh.length;
+  if ($('ndlg').open) $('nlist').innerHTML = list.length ? list.map(n => `<li class="${n.t > nseen ? 'new' : ''}"><a href="${esc(n.href)}" data-nroom="${esc(n.room || '')}">${esc(n.text)}</a><time>${esc(fmtTime(n.t))}</time></li>`).join('') : '<li class="note">Nothing yet. Replies, @mentions, party reminders and new polls show up here.</li>';
+  // pop-up notifications (phone/computer) for things that just happened
+  if (S.loaded && 'Notification' in window && Notification.permission === 'granted' && localStorage.getItem('kc-push') === '1') {
+    for (const n of fresh) if (!notified.has(n.k) && Date.now() - n.t < 30 * 60e3) { notified.add(n.k); showNote('Kotatsu Club', n.text, n.href); }
+    try { localStorage.setItem('kc-notified', JSON.stringify([...notified].slice(-300))); } catch {}
+  }
+  const pb = $('pushBtn'); if (pb) { const on = 'Notification' in window && Notification.permission === 'granted' && localStorage.getItem('kc-push') === '1'; pb.textContent = on ? 'Notifications on ✓ (tap to turn off)' : 'Turn on notifications'; pb.hidden = !('Notification' in window) || !S.me; }
+}
+async function showNote(title, body, href){
+  try { const reg = await navigator.serviceWorker?.getRegistration(); if (reg) return reg.showNotification(title, { body, icon: 'icon-192.png', badge: 'icon-192.png', data: { href }, tag: href }); } catch {}
+  try { const n = new Notification(title, { body, icon: 'icon-192.png' }); n.onclick = () => { focus(); location.hash = href; }; } catch {}
+}
+$('bellBtn').addEventListener('click', () => { try { $('ndlg').showModal(); } catch { $('ndlg').setAttribute('open', ''); } drawBell(); nseen = Date.now(); try { localStorage.setItem('kc-nseen', String(nseen)); } catch {} setTimeout(drawBell, 50); });
+$('nclose').addEventListener('click', () => $('ndlg').close());
+$('ndlg').addEventListener('click', e => { if (e.target === $('ndlg')) return $('ndlg').close(); const a = e.target.closest('a'); if (a) { if (a.dataset.nroom) { S.room = a.dataset.nroom; } $('ndlg').close(); if (a.getAttribute('href') === location.hash) route(); } });
+document.addEventListener('click', async e => {
+  if (!e.target.closest('#pushBtn')) return;
+  if (!('Notification' in window)) return setStatus('This browser can’t show notifications.');
+  if (Notification.permission === 'granted' && localStorage.getItem('kc-push') === '1') { localStorage.setItem('kc-push', '0'); drawBell(); return setStatus('Notifications turned off.'); }
+  const p = await Notification.requestPermission();
+  if (p !== 'granted') return setStatus('Notifications are blocked. You can allow them in your browser settings.');
+  localStorage.setItem('kc-push', '1'); for (const n of notes()) notified.add(n.k);
+  showNote('Kotatsu Club', 'Notifications are on. We’ll ping you for replies, @mentions and parties.', '#watch'); drawBell();
+});
+setInterval(drawBell, 30000);
+
+// ---------- Club tab: pick of the week, airing schedule, polls, suggestions ----------
+const isoWeek = (d = new Date()) => { const t = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())); const day = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - day); const y = t.getUTCFullYear(); const w = Math.ceil(((t - Date.UTC(y, 0, 1)) / 864e5 + 1) / 7); return `${y}-W${String(w).padStart(2, '0')}`; };
+function tally(week){ const c = {}; for (const v of S.wvotes) if (v.week === week) c[v.anime_id] = (c[v.anime_id] || 0) + 1; return Object.entries(c).map(([id, n]) => ({ a: S.anime.find(x => x.id === id), n })).filter(x => x.a).sort((x, y) => y.n - x.n || x.a.title.localeCompare(y.a.title)); }
+function drawPick(){
+  const wk = isoWeek(), last = isoWeek(new Date(Date.now() - 7 * 864e5)), t = tally(wk), lw = tally(last)[0], my = S.wvotes.find(v => v.week === wk && v.user_id === S.me);
+  const opts = [...S.anime].sort((a, b) => a.title.localeCompare(b.title)).map(a => `<option value="${esc(a.id)}"${my?.anime_id === a.id ? ' selected' : ''}>${esc(a.title)}</option>`).join('');
+  const max = t[0]?.n || 1;
+  $('pickBox').innerHTML = `${lw ? `<div class="winner">${coverOk(lw.a.cover_url) ? `<img src="${esc(lw.a.cover_url)}" alt="">` : ''}<div><span class="note">Last week’s pick</span><b>${esc(lw.a.title)}</b><span class="note">${lw.n} vote${lw.n === 1 ? '' : 's'}</span></div></div>` : ''}
+  <p class="note">Vote for the anime everyone should watch this week. Voting resets every Monday.</p>
+  ${S.me ? `<form id="pickForm" class="inl"><label class="sr" for="pickSel">Your pick</label><select id="pickSel"><option value="">Choose an anime</option>${opts}</select><button class="btn sm sky">${my ? 'Change vote' : 'Vote'}</button></form>` : '<p class="note">Sign in to vote.</p>'}
+  <ol class="bars">${t.slice(0, 8).map(x => `<li><span class="lbl">${esc(x.a.title)}</span><span class="bar"><i style="width:${Math.round(x.n / max * 100)}%"></i></span><b>${x.n}</b></li>`).join('') || '<li class="note">No votes yet this week. Be the first!</li>'}</ol>`;
+}
+document.addEventListener('submit', async e => {
+  if (e.target.id !== 'pickForm') return; e.preventDefault();
+  const id = $('pickSel').value; if (!id) return setStatus('Pick an anime first.');
+  const { error } = await sb.from('week_votes').upsert({ week: isoWeek(), user_id: S.me, anime_id: id }, { onConflict: 'week,user_id' });
+  if (error) return fail(error); setStatus('Vote counted!'); refresh('week_votes');
+});
+
+let AIR = null, airDay = 0;
+async function loadAiring(){
+  const now = Math.floor(Date.now() / 1000), q = 'query($a:Int,$b:Int,$p:Int){Page(page:$p,perPage:50){pageInfo{hasNextPage} airingSchedules(airingAt_greater:$a,airingAt_lesser:$b,sort:TIME){airingAt episode media{id isAdult popularity countryOfOrigin title{english romaji} coverImage{large}}}}}';
+  const out = [];
+  try {
+    for (let p = 1; p <= 6; p++) {
+      const r = await fetch('https://graphql.anilist.co', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ query: q, variables: { a: now - 3600, b: now + 7 * 86400, p } }) });
+      const d = (await r.json())?.data?.Page; if (!d) break;
+      out.push(...d.airingSchedules); if (!d.pageInfo?.hasNextPage) break;
+    }
+  } catch (err) { console.warn(err); }
+  AIR = out.filter(s => s.media && !s.media.isAdult && s.media.countryOfOrigin === 'JP' && (s.media.popularity || 0) > 8000);
+  drawAiring();
+}
+function drawAiring(){
+  const box = $('airBox'); if (!AIR) { box.innerHTML = '<p class="note">Loading this week’s episodes…</p>'; return; }
+  if (!AIR.length) { box.innerHTML = '<p class="note">Couldn’t load the schedule right now.</p>'; return; }
+  const days = [...Array(7)].map((_, i) => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + i); return d; });
+  const dayList = AIR.filter(s => { const t = s.airingAt * 1000, d0 = days[airDay].getTime(); return t >= d0 && t < d0 + 864e5; });
+  box.innerHTML = `<div class="daytabs" role="tablist">${days.map((d, i) => `<button type="button" role="tab" aria-selected="${i === airDay}" data-day="${i}">${i === 0 ? 'Today' : d.toLocaleDateString([], { weekday: 'short' })}</button>`).join('')}</div>
+  <ul class="airlist">${dayList.map(s => { const m = s.media, name = m.title.english || m.title.romaji, inLib = S.anime.find(a => a.anilist_id === m.id); return `<li>${coverOk(m.coverImage?.large) ? `<img src="${esc(m.coverImage.large)}" alt="" loading="lazy">` : '<span class="ph"></span>'}<div><b>${esc(name)}</b><span class="note">Episode ${s.episode} · ${new Date(s.airingAt * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span></div>${inLib ? `<button class="btn sm ghost" type="button" data-openlib="${esc(inLib.id)}">In library</button>` : `<button class="btn sm sky" type="button" data-airadd="${m.id}">＋ Library</button>`}</li>`; }).join('') || '<li class="note">Nothing big airs this day.</li>'}</ul>
+  <p class="note">Times are in your time zone. Schedule from <a href="https://anilist.co" target="_blank" rel="noopener">AniList</a>.</p>`;
+}
+$('airBox').addEventListener('click', async e => {
+  const d = e.target.closest('[data-day]'); if (d) { airDay = +d.dataset.day; drawAiring(); return; }
+  const ol = e.target.closest('[data-openlib]'); if (ol) { location.hash = '#shelf'; S.openId = ol.dataset.openlib; drawDetail(S.openId); try { $('adlg').showModal(); } catch {} return; }
+  const b = e.target.closest('[data-airadd]'); if (!b) return;
+  if (needSignIn('add anime')) return;
+  b.disabled = true;
+  try {
+    const r = await fetch('https://graphql.anilist.co', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ query: 'query($id:Int){Media(id:$id){id title{english romaji} coverImage{extraLarge large} averageScore episodes seasonYear genres}}', variables: { id: +b.dataset.airadd } }) });
+    const m = (await r.json())?.data?.Media; if (!m) throw new Error('not found');
+    const en = toEntry(m);
+    const { error } = await sb.from('anime').insert({ ...en, genre: en.genre || 'Action', status: 'Watching', user_id: S.me });
+    if (error) throw error; setStatus(`Added ${en.title} to the library.`); await refresh('anime'); drawAiring();
+  } catch (err) { fail(err); b.disabled = false; }
+});
+
+function drawPolls(){
+  const open = S.polls.filter(p => ms(p.closes_at) > Date.now() - 3 * 864e5).sort((a, b) => ms(b.created_at) - ms(a.created_at));
+  $('pollList').innerHTML = open.length ? open.map(p => {
+    const vs = S.pvotes.filter(v => v.poll_id === p.id), my = vs.find(v => v.user_id === S.me), closed = ms(p.closes_at) <= Date.now(), showRes = my || closed || !S.me;
+    const canDel = S.me && (p.user_id === S.me || S.owner);
+    return `<li class="poll"><b>${esc(p.question)}</b><span class="note">by ${esc(nameOf(p.user_id))} · ${vs.length} vote${vs.length === 1 ? '' : 's'} · ${closed ? 'closed' : 'closes ' + esc(fmtTime(p.closes_at))}${canDel ? ` · <button class="del" type="button" data-pdel="${esc(p.id)}">Delete</button>` : ''}</span><div class="opts">${p.options.map((o, i) => { const n = vs.filter(v => v.choice === i).length, pc = vs.length ? Math.round(n / vs.length * 100) : 0; return showRes ? `<button type="button" class="opt res${my?.choice === i ? ' chosen' : ''}" ${closed || !S.me ? 'disabled' : ''} data-vote="${esc(p.id)}" data-i="${i}"><i style="width:${pc}%"></i><span>${esc(o)}</span><b>${pc}%</b></button>` : `<button type="button" class="opt" data-vote="${esc(p.id)}" data-i="${i}"><span>${esc(o)}</span></button>`; }).join('')}</div></li>`;
+  }).join('') : '<li class="note">No polls right now. Ask the club something!</li>';
+  $('pollForm').hidden = !S.me;
+}
+$('pollList').addEventListener('click', async e => {
+  const d = e.target.closest('[data-pdel]'); if (d) { const { error } = await sb.from('polls').delete().eq('id', d.dataset.pdel); if (error) fail(error); else refresh('polls'); return; }
+  const b = e.target.closest('[data-vote]'); if (!b || needSignIn('vote')) return;
+  const { error } = await sb.from('poll_votes').upsert({ poll_id: b.dataset.vote, user_id: S.me, choice: +b.dataset.i }, { onConflict: 'poll_id,user_id' });
+  if (error) fail(error); else refresh('poll_votes');
+});
+$('pollForm').addEventListener('submit', async e => {
+  e.preventDefault(); if (needSignIn('ask a poll')) return;
+  const q = $('pollQ').value.trim(), opts = $('pollO').value.split('\n').map(s => s.trim().slice(0, 60)).filter(Boolean).slice(0, 6);
+  if (q.length < 3) return setStatus('Write a question first.');
+  if (opts.length < 2) return setStatus('Add at least two answers, one per line.');
+  const { error } = await sb.from('polls').insert({ question: q.slice(0, 140), options: opts, user_id: S.me, closes_at: new Date(Date.now() + 7 * 864e5).toISOString() });
+  if (error) return fail(error); $('pollQ').value = ''; $('pollO').value = ''; $('pollMore').open = false; setStatus('Poll posted!'); refresh('polls');
+});
+
+const SGST = { new: 'New', planned: 'Planned', done: 'Done ✓', declined: 'Not now' };
+function drawSugs(){
+  const cnt = {}; for (const v of S.svotes) cnt[v.suggestion_id] = (cnt[v.suggestion_id] || 0) + 1;
+  const mine = new Set(S.svotes.filter(v => v.user_id === S.me).map(v => v.suggestion_id));
+  const order = { planned: 0, new: 1, done: 2, declined: 3 };
+  const list = [...S.sugs].sort((a, b) => (order[a.status] - order[b.status]) || ((cnt[b.id] || 0) - (cnt[a.id] || 0)) || ms(b.created_at) - ms(a.created_at));
+  $('sugList').innerHTML = list.length ? list.map(s => `<li class="sug st-${esc(s.status)}"><button class="up" type="button" data-sv="${esc(s.id)}" aria-pressed="${mine.has(s.id)}" aria-label="Upvote"><span>▲</span><b>${cnt[s.id] || 0}</b></button><div><b>${esc(s.title)}</b>${s.body ? `<p>${esc(s.body)}</p>` : ''}<span class="note"><span class="chip">${SGST[s.status]}</span> by ${esc(nameOf(s.user_id))} · ${esc(fmtTime(s.created_at))}${S.owner ? ` · <select data-sst="${esc(s.id)}" aria-label="Status">${Object.entries(SGST).map(([k, v]) => `<option value="${k}"${s.status === k ? ' selected' : ''}>${v}</option>`).join('')}</select>` : ''}${S.me && (s.user_id === S.me || S.owner) ? ` · <button class="del" type="button" data-sdel="${esc(s.id)}">Delete</button>` : ''}</span></div></li>`).join('') : '<li class="note">No ideas yet. What should the club add next?</li>';
+  $('sugForm').hidden = !S.me;
+}
+$('sugList').addEventListener('click', async e => {
+  const d = e.target.closest('[data-sdel]'); if (d) { const { error } = await sb.from('suggestions').delete().eq('id', d.dataset.sdel); if (error) fail(error); else refresh('suggestions'); return; }
+  const b = e.target.closest('[data-sv]'); if (!b || needSignIn('vote on ideas')) return;
+  const on = b.getAttribute('aria-pressed') === 'true';
+  const { error } = on ? await sb.from('suggestion_votes').delete().match({ suggestion_id: b.dataset.sv, user_id: S.me }) : await sb.from('suggestion_votes').insert({ suggestion_id: b.dataset.sv, user_id: S.me });
+  if (error) fail(error); else refresh('suggestion_votes');
+});
+$('sugList').addEventListener('change', async e => {
+  const s = e.target.closest('[data-sst]'); if (!s || !S.owner) return;
+  const { error } = await sb.from('suggestions').update({ status: s.value }).eq('id', s.dataset.sst); if (error) fail(error); else refresh('suggestions');
+});
+$('sugForm').addEventListener('submit', async e => {
+  e.preventDefault(); if (needSignIn('suggest an idea')) return;
+  const t = $('sugT').value.trim(), b = $('sugB').value.trim();
+  if (t.length < 3) return setStatus('Give your idea a short title.');
+  const id = crypto.randomUUID();
+  const { error } = await sb.from('suggestions').insert({ id, title: t.slice(0, 100), body: b.slice(0, 500) || null, user_id: S.me });
+  if (error) return fail(error);
+  await sb.from('suggestion_votes').insert({ suggestion_id: id, user_id: S.me });
+  $('sugT').value = ''; $('sugB').value = ''; setStatus('Thanks! Your idea is on the board.'); refresh('suggestions'); refresh('suggestion_votes');
+});
+$('badgeInfo').innerHTML = BADGES.map(b => `<li><span class="bdg">${b[0]} ${esc(b[1])}</span> <span class="note">${esc(b[2])}</span></li>`).join('');
+function drawClub(){ drawPick(); drawPolls(); drawSugs(); if (curView === 'club' && AIR === null) { AIR = undefined; loadAiring(); } }
+
 // ---------- loading data ----------
 const LOADERS = {
   roles: async () => { const { data } = await sb.from('roles').select('user_id,admin,supporter,banned,supporter_since'); S.roles = {}; for (const r of data || []) S.roles[r.user_id] = r; S.owner = !!S.roles[S.me]?.admin; S.banned = !!S.roles[S.me]?.banned; },
@@ -804,10 +1044,16 @@ const LOADERS = {
   claims: async () => { if (!S.me) { S.claims = []; return; } const { data } = await sb.from('claims').select('*').limit(500); S.claims = data || []; },
   settings: async () => { const { data } = await sb.from('settings').select('key,value'); const g = k => (data || []).find(r => r.key === k)?.value || ''; S.payLink = g('pay_link'); S.subLink = g('sub_link'); S.portalLink = g('portal_link'); S.mediaBase = g('media_base'); $('upLimit').textContent = useR2() ? '5 GB' : '50 MB'; },
   episodes: async () => { const { data } = await sb.from('episodes').select('*').order('ep').limit(5000); S.eps = data || []; if ($('artdlg').open && S.artOpen != null) openArt(S.artOpen); },
+  user_list: async () => { const { data } = await sb.from('user_list').select('*').limit(20000); S.ulist = data || []; },
+  polls: async () => { const { data } = await sb.from('polls').select('*').order('created_at', { ascending: false }).limit(100); S.polls = data || []; },
+  poll_votes: async () => { const { data } = await sb.from('poll_votes').select('*').limit(20000); S.pvotes = data || []; },
+  week_votes: async () => { const { data } = await sb.from('week_votes').select('*').gte('week', isoWeek(new Date(Date.now() - 8 * 864e5))).limit(20000); S.wvotes = data || []; },
+  suggestions: async () => { const { data } = await sb.from('suggestions').select('*').order('created_at', { ascending: false }).limit(500); S.sugs = data || []; },
+  suggestion_votes: async () => { const { data } = await sb.from('suggestion_votes').select('*').limit(20000); S.svotes = data || []; },
   subscriptions: async () => { const { data } = await sb.from('subscriptions').select('user_id,status,current_period_end').limit(5000); S.subs = {}; for (const r of data || []) S.subs[r.user_id] = r; }
 };
 function drawAll(){
-  drawTabs(); drawMsgs(); drawShelf(); drawMembers(); drawColors(); fillForm(); drawSupport(); drawMine(); drawPlaylist(); drawParties(); drawSub(); drawOwner(); drawWelcome(); drawAuth();
+  drawTabs(); drawMsgs(); drawShelf(); drawMembers(); drawColors(); fillForm(); drawSupport(); drawMine(); drawPlaylist(); drawParties(); drawSub(); drawOwner(); drawWelcome(); drawAuth(); drawClub(); drawBell(); drawReplyBar();
   if (S.peers.length) drawHere();
 }
 const timers = {};
@@ -973,3 +1219,5 @@ if (!okHttps(cfg.supabaseUrl) || !cfg.supabaseKey) {
   });
   startLive();
 }
+
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

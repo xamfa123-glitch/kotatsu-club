@@ -6,7 +6,22 @@
 <title>Kotatsu Club · anime hangout</title>
 <meta name="description" content="Kotatsu Club is a cozy anime fan hangout. Chat about what you're watching, share your favourite anime on a shared shelf, watch original fan-made anime and join watch parties.">
 <meta property="og:title" content="Kotatsu Club · anime hangout">
-<meta property="og:description" content="Chat anime, share your favourites, watch fan-made anime together.">
+<meta property="og:description" content="The cozy anime hangout. Chat anime, rate and share your favourites, vote on the pick of the week and join watch parties.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://kotatsuclub.top/">
+<meta property="og:site_name" content="Kotatsu Club">
+<meta property="og:image" content="https://kotatsuclub.top/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Kotatsu Club, the cozy anime hangout">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Kotatsu Club · anime hangout">
+<meta name="twitter:description" content="The cozy anime hangout. Chat, rate, vote and watch together.">
+<meta name="twitter:image" content="https://kotatsuclub.top/og.jpg">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Kotatsu">
 <link rel="canonical" href="https://kotatsuclub.top/">
 <meta name="theme-color" content="#12121C">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34'%3E%3Crect x='3' y='12' width='28' height='10' rx='3' fill='none' stroke='%23FF7A90' stroke-width='3'/%3E%3Cpath d='M7 22v8M27 22v8M10 12c0-5 14-5 14 0' fill='none' stroke='%23FF7A90' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
@@ -21,10 +36,11 @@
 <a href="#watch" data-tab="watch"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg><span>Watch</span></a>
 <a href="#chat" data-tab="chat"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>Chat</span><b class="badge" id="chatBadge" hidden></b></a>
 <a href="#shelf" data-tab="shelf"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4v16M10 4v16M15 5l4 15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg><span>Library</span></a>
+<a href="#club" data-tab="club"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.3 6.8 19.1l1-5.8L3.5 9.2l5.9-.8z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>Club</span></a>
 <a href="#me" data-tab="me"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Me</span></a>
 <a href="#owner" data-tab="owner" id="ownerTab" hidden><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>Owner</span></a>
 </nav>
-<div class="authbox"><div class="here" id="here" hidden></div><button class="btn" type="button" id="signInBtn">Sign in</button></div>
+<div class="authbox"><div class="here" id="here" hidden></div><button class="bell" type="button" id="bellBtn" aria-label="Notifications" hidden><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><b class="badge" id="bellBadge" hidden></b></button><button class="btn" type="button" id="signInBtn">Sign in</button></div>
 </div></header>
 
 <div class="wrap">
@@ -101,6 +117,7 @@
 <div class="bar"><h2>Chat</h2><div class="tabs" role="tablist" aria-label="Rooms" id="tabs"></div></div>
 <p class="topic" id="topic"></p>
 <ul id="msgs" aria-live="polite"><li class="empty">Loading the chat…</li></ul>
+<div class="replybar" id="replyBar" hidden><span id="replyWho"></span><button type="button" id="replyX" aria-label="Cancel reply">✕</button></div>
 <form class="send" id="sendForm">
 <label class="sr" for="msg">Message</label>
 <input id="msg" autocomplete="off" maxlength="1000" placeholder="Message #general">
@@ -133,13 +150,36 @@
 </form></details>
 </section></div>
 
+<!-- CLUB -->
+<div class="wrap view" data-view="club" hidden>
+<div class="clubgrid">
+<section class="card" aria-labelledby="pickH"><h2 id="pickH">🏆 Pick of the week</h2><div id="pickBox"></div></section>
+<section class="card" aria-labelledby="airH"><h2 id="airH">📅 Airing this week</h2><div id="airBox"></div></section>
+<section class="card" aria-labelledby="pollH"><h2 id="pollH">🗳️ Polls</h2>
+<ul id="pollList" class="polls"></ul>
+<details class="more" id="pollMore"><summary>＋ Ask the club</summary>
+<form class="add" id="pollForm"><label for="pollQ">Question<input id="pollQ" maxlength="140" autocomplete="off" placeholder="Best opening of the season?"></label>
+<label for="pollO">Answers, one per line (2 to 6)<textarea id="pollO" rows="4" placeholder="Option 1&#10;Option 2"></textarea></label>
+<button class="btn sky">Post poll</button><p class="note">Polls stay open for 7 days.</p></form></details>
+</section>
+<section class="card" aria-labelledby="sugH"><h2 id="sugH">💡 Ideas for the club</h2>
+<p class="note">What should Kotatsu Club add next? Suggest it, upvote the ideas you like. The owner marks what’s planned and done.</p>
+<form class="add" id="sugForm"><label for="sugT">Your idea<input id="sugT" maxlength="100" autocomplete="off" placeholder="e.g. A manga reading club"></label>
+<label for="sugB">Details (optional)<textarea id="sugB" maxlength="500" rows="2" placeholder="How would it work?"></textarea></label>
+<button class="btn">Suggest it</button></form>
+<ul id="sugList" class="sugs"></ul>
+</section>
+<section class="card" aria-labelledby="bdgH"><h2 id="bdgH">🎖️ Badges</h2><p class="note">Earn badges by taking part. They show on your profile.</p><ul id="badgeInfo" class="binfo"></ul></section>
+</div>
+</div>
+
 <!-- ME -->
 <div class="view" data-view="me" hidden>
 <section id="members" class="wrap mem" aria-label="Me and members">
 <h2>Me</h2>
 <p class="note">Make the club yours: pick a nickname, a colour and show what you love.</p>
 <div class="memgrid">
-<div class="mine" id="myCard" hidden><div id="myCardBody"></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn sm" type="button" id="editProf">Edit profile</button><button class="btn ghost sm" type="button" id="signOutBtn2">Sign out</button></div></div>
+<div class="mine" id="myCard" hidden><div id="myCardBody"></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn sm" type="button" id="editProf">Edit profile</button><button class="btn ghost sm" type="button" id="signOutBtn2">Sign out</button></div><p style="margin:10px 0 0"><button class="btn ghost sm" type="button" id="pushBtn" hidden>Turn on notifications</button></p><p class="note" style="margin:8px 0 0">Tip: add Kotatsu Club to your home screen from your browser menu (“Add to Home screen” or “Install app”).</p></div>
 <form class="card add" id="profForm">
 <h2>My profile</h2>
 <label for="pnick">Nickname<input id="pnick" autocomplete="off" maxlength="30" placeholder="What should we call you?"></label>
@@ -241,6 +281,8 @@
 <div class="evchat"><h3>Party chat</h3><ul id="evmsgs"></ul>
 <form class="vcform" id="evChatForm"><label class="sr" for="evText">Message</label><input id="evText" autocomplete="off" maxlength="300" placeholder="Say something"><button class="btn sm" type="submit">Send</button></form></div>
 <button class="x" type="button" id="evclose" aria-label="Close">×</button></dialog>
+
+<dialog id="ndlg" aria-label="Notifications"><h2 style="margin:0 0 10px">Notifications</h2><ul id="nlist" class="nlist"></ul><button class="x" type="button" id="nclose" aria-label="Close">×</button></dialog>
 
 <dialog id="artdlg" aria-label="Artwork"><div id="artbody"></div><button class="x" type="button" id="artclose" aria-label="Close">×</button></dialog>
 
