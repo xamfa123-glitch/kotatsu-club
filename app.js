@@ -29,6 +29,7 @@ const S = {
   me: null, email: '', owner: false, banned: false,
   roles: {}, profiles: {}, msgs: {}, anime: [], likes: [], videos: [], vlikes: [], vcomments: [],
   events: [], rsvps: [], reports: [], claims: [], payLink: '', mediaBase: '', subs: {}, subLink: '', portalLink: '',
+  eps: [],
   room: 'general', peers: [], roomCount: {}, profFilled: false, loaded: false
 };
 const TV = { show: 0, part: 0, key: null };
@@ -184,7 +185,7 @@ function drawShelf(){
 function drawDetail(id){
   const a = shelfRows().find(x => x.id === id); if (!a) { $('adlg').close(); return; }
   const t = encodeURIComponent(a.title), mineRow = S.me && (a.user_id === S.me || S.owner);
-  $('abody').innerHTML = `<div class="adet">${coverOk(a.cover_url) ? `<img alt="${esc(a.title)} cover" src="${esc(a.cover_url)}">` : `<div class="ph" aria-hidden="true" style="background:${col(a.title)}">${esc(a.title[0].toUpperCase())}</div>`}<div class="info"><h3>${esc(a.title)}</h3>${aniLine(a)}${a.why ? `<span class="why">“${esc(a.why)}”</span>` : ''}<span class="note">${esc(a.genre)} · ${esc(a.status)} · added by <button class="nm" type="button" data-prof="${esc(a.user_id)}" style="font-size:inherit">${esc(nameOf(a.user_id))}</button></span><span class="ww">Watch: <a href="https://www.justwatch.com/us/search?q=${t}" target="_blank" rel="noopener">Where to stream</a><a href="https://www.crunchyroll.com/search?q=${t}" target="_blank" rel="noopener">Crunchyroll</a><a href="https://www.netflix.com/search?q=${t}" target="_blank" rel="noopener">Netflix</a></span><div class="acts"><button class="like" type="button" data-like="${esc(a.id)}" aria-pressed="${a.liked}" aria-label="${a.liked ? 'Unlike' : 'Like'} ${esc(a.title)}"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" fill="${a.liked ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>${a.n}</button>${mineRow ? `<button class="del" type="button" data-rm="${esc(a.id)}">Remove from library</button>` : S.me ? `<button class="rep" type="button" data-report="anime:${esc(a.id)}" data-what="${esc('Library entry: ' + a.title)}">Report</button>` : ''}</div></div></div>`;
+  $('abody').innerHTML = `<div class="adet">${coverOk(a.cover_url) ? `<img alt="${esc(a.title)} cover" src="${esc(a.cover_url)}">` : `<div class="ph" aria-hidden="true" style="background:${col(a.title)}">${esc(a.title[0].toUpperCase())}</div>`}<div class="info"><h3>${esc(a.title)}</h3>${aniLine(a)}${a.why ? `<span class="why">“${esc(a.why)}”</span>` : ''}<span class="note">${esc(a.genre)} · ${esc(a.status)} · added by <button class="nm" type="button" data-prof="${esc(a.user_id)}" style="font-size:inherit">${esc(nameOf(a.user_id))}</button></span>${watchLinks(t)}${epBlock(a.anilist_id, a.title)}<div class="acts"><button class="like" type="button" data-like="${esc(a.id)}" aria-pressed="${a.liked}" aria-label="${a.liked ? 'Unlike' : 'Like'} ${esc(a.title)}"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" fill="${a.liked ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>${a.n}</button>${mineRow ? `<button class="del" type="button" data-rm="${esc(a.id)}">Remove from library</button>` : S.me ? `<button class="rep" type="button" data-report="anime:${esc(a.id)}" data-what="${esc('Library entry: ' + a.title)}">Report</button>` : ''}</div></div></div>`;
 }
 for (const id of ['sq', 'sg', 'ss', 'sst']) $(id).addEventListener('input', drawShelf);
 $('list').addEventListener('click', e => {
@@ -720,6 +721,34 @@ function startLobby(){
   lobby.subscribe(s => { if (s === 'SUBSCRIBED') track(); });
 }
 
+// ---------- free legal watching ----------
+const watchLinks = t => `<span class="ww"><b>Free, legal:</b><a href="https://www.crunchyroll.com/search?q=${t}" target="_blank" rel="noopener">Crunchyroll</a><a href="https://tubitv.com/search/${t}" target="_blank" rel="noopener">Tubi</a><a href="https://www.youtube.com/results?search_query=${t}%20official%20episode" target="_blank" rel="noopener">YouTube</a><b>Paid:</b><a href="https://www.netflix.com/search?q=${t}" target="_blank" rel="noopener">Netflix</a><a href="https://www.justwatch.com/us/search?q=${t}" target="_blank" rel="noopener">Where to stream</a></span>`;
+const YTID = /^[A-Za-z0-9_-]{11}$/;
+const ytFrom = u => { const m = /(?:[?&]v=|youtu\.be\/|\/embed\/|\/shorts\/|\/live\/)([A-Za-z0-9_-]{11})/.exec(u || ''); return m ? m[1] : YTID.test(u || '') ? u : ''; };
+function epBlock(aid, title){
+  if (!Number.isInteger(aid)) return '';
+  const eps = S.eps.filter(e => e.anilist_id === aid && YTID.test(e.youtube_id));
+  const list = eps.length ? `<div class="eps"><b>▶ Watch free here</b><span class="note">Official uploads by ${esc([...new Set(eps.map(e => e.channel))].join(', '))}. Some may not play in every country.</span><div class="eplist">${eps.map(e => `<button class="chip" type="button" data-ep="${esc(e.youtube_id)}">${e.ep ? 'Ep ' + e.ep : 'Play'}${e.title ? ' · ' + esc(e.title) : ''}</button>${S.owner ? `<button class="chip x" type="button" data-epdel="${esc(e.id)}" aria-label="Remove episode">✕</button>` : ''}`).join('')}</div><div class="epplayer"></div></div>` : '';
+  const form = S.owner ? `<form class="epform" data-aid="${aid}"><span class="note">Owner: add an official YouTube episode of ${esc(title)} (only from the studio or a licensed channel)</span><input name="url" placeholder="YouTube link" required maxlength="200"><input name="ep" type="number" min="0" max="5000" placeholder="Ep #"><input name="channel" placeholder="Channel name" required maxlength="60"><button class="btn sm sky">Add</button></form>` : '';
+  return list + form;
+}
+document.addEventListener('click', async e => {
+  const p = e.target.closest('[data-ep]');
+  if (p) {
+    const box = p.closest('.eps')?.querySelector('.epplayer'); const id = p.dataset.ep; if (!box || !YTID.test(id)) return;
+    box.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0" title="Episode player" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
+    return;
+  }
+  const d = e.target.closest('[data-epdel]');
+  if (d && S.owner) { const { error } = await sb.from('episodes').delete().eq('id', d.dataset.epdel); if (error) return fail(error); refresh('episodes'); }
+});
+document.addEventListener('submit', async e => {
+  const f = e.target.closest('.epform'); if (!f) return; e.preventDefault(); if (!S.owner) return;
+  const id = ytFrom(f.url.value.trim()); if (!id) return setStatus('That doesn’t look like a YouTube link.');
+  const { error } = await sb.from('episodes').insert({ anilist_id: +f.dataset.aid, youtube_id: id, ep: f.ep.value ? +f.ep.value : null, channel: f.channel.value.trim() });
+  if (error) return fail(error); f.reset(); setStatus('Episode added.'); refresh('episodes');
+});
+
 // ---------- loading data ----------
 const LOADERS = {
   roles: async () => { const { data } = await sb.from('roles').select('user_id,admin,supporter,banned,supporter_since'); S.roles = {}; for (const r of data || []) S.roles[r.user_id] = r; S.owner = !!S.roles[S.me]?.admin; S.banned = !!S.roles[S.me]?.banned; },
@@ -734,6 +763,7 @@ const LOADERS = {
   reports: async () => { if (!S.owner) { S.reports = []; return; } const { data } = await sb.from('reports').select('*').order('created_at', { ascending: false }).limit(300); S.reports = data || []; },
   claims: async () => { if (!S.me) { S.claims = []; return; } const { data } = await sb.from('claims').select('*').limit(500); S.claims = data || []; },
   settings: async () => { const { data } = await sb.from('settings').select('key,value'); const g = k => (data || []).find(r => r.key === k)?.value || ''; S.payLink = g('pay_link'); S.subLink = g('sub_link'); S.portalLink = g('portal_link'); S.mediaBase = g('media_base'); $('upLimit').textContent = useR2() ? '5 GB' : '50 MB'; },
+  episodes: async () => { const { data } = await sb.from('episodes').select('*').order('ep').limit(5000); S.eps = data || []; if ($('artdlg').open && S.artOpen != null) openArt(S.artOpen); },
   subscriptions: async () => { const { data } = await sb.from('subscriptions').select('user_id,status,current_period_end').limit(5000); S.subs = {}; for (const r of data || []) S.subs[r.user_id] = r; }
 };
 function drawAll(){
@@ -856,12 +886,13 @@ async function loadGallery(type){
 }
 function openArt(i){
   const m = GAL[galType]?.[i]; if (!m) return;
+  S.artOpen = i;
   const name = gName(m), src = m.coverImage?.extraLarge || m.coverImage?.large, anime = galType === 'ANIME', t = encodeURIComponent(name);
   const year = m.seasonYear || m.startDate?.year;
   const bits = [m.format ? m.format.replace(/_/g, ' ').toLowerCase().replace(/^\w/, c => c.toUpperCase()) : '', year, anime ? (m.episodes ? m.episodes + ' episodes' : '') : (m.chapters ? m.chapters + ' chapters' : ''), Number.isInteger(m.averageScore) ? `★ ${(m.averageScore / 10).toFixed(1)}` : ''].filter(Boolean);
   const inLib = anime && S.anime.find(a => a.anilist_id === m.id || a.title.toLowerCase() === name.toLowerCase());
   const desc = plain(m.description);
-  $('artbody').innerHTML = `${imgOk(m.bannerImage) ? `<div class="artban" style="background-image:url('${esc(m.bannerImage)}')"></div>` : ''}<div class="artmain"><img class="artcover" src="${esc(src)}" alt="${esc(name)} cover art"><div class="info"><h3>${esc(name)}</h3>${m.title?.native ? `<span class="note">${esc(m.title.native)}</span>` : ''}<span class="ani">${esc(bits.join(' · '))}</span>${(m.genres || []).length ? `<span class="genres">${m.genres.slice(0, 5).map(g => `<span>${esc(g)}</span>`).join('')}</span>` : ''}<div class="acts">${anime ? (inLib ? `<button class="btn sm ghost" type="button" data-openlib="${esc(inLib.id)}">In the library ✓</button>` : `<button class="btn sm sky" type="button" data-artadd="${i}">＋ Add to library</button>`) : ''}<a class="btn sm ghost" href="https://anilist.co/${anime ? 'anime' : 'manga'}/${m.id}" target="_blank" rel="noopener">More on AniList ↗</a></div>${anime ? `<span class="ww">Watch: <a href="https://www.justwatch.com/us/search?q=${t}" target="_blank" rel="noopener">Where to stream</a><a href="https://www.crunchyroll.com/search?q=${t}" target="_blank" rel="noopener">Crunchyroll</a><a href="https://www.netflix.com/search?q=${t}" target="_blank" rel="noopener">Netflix</a></span>` : ''}</div></div>${desc ? `<p class="artdesc">${esc(desc.length > 900 ? desc.slice(0, 880).replace(/\s+\S*$/, '') + '…' : desc)}</p>` : ''}`;
+  $('artbody').innerHTML = `${imgOk(m.bannerImage) ? `<div class="artban" style="background-image:url('${esc(m.bannerImage)}')"></div>` : ''}<div class="artmain"><img class="artcover" src="${esc(src)}" alt="${esc(name)} cover art"><div class="info"><h3>${esc(name)}</h3>${m.title?.native ? `<span class="note">${esc(m.title.native)}</span>` : ''}<span class="ani">${esc(bits.join(' · '))}</span>${(m.genres || []).length ? `<span class="genres">${m.genres.slice(0, 5).map(g => `<span>${esc(g)}</span>`).join('')}</span>` : ''}<div class="acts">${anime ? (inLib ? `<button class="btn sm ghost" type="button" data-openlib="${esc(inLib.id)}">In the library ✓</button>` : `<button class="btn sm sky" type="button" data-artadd="${i}">＋ Add to library</button>`) : ''}<a class="btn sm ghost" href="https://anilist.co/${anime ? 'anime' : 'manga'}/${m.id}" target="_blank" rel="noopener">More on AniList ↗</a></div>${anime ? `${watchLinks(t)}${epBlock(m.id, name)}` : ''}</div></div>${desc ? `<p class="artdesc">${esc(desc.length > 900 ? desc.slice(0, 880).replace(/\s+\S*$/, '') + '…' : desc)}</p>` : ''}`;
   try { $('artdlg').showModal(); } catch { $('artdlg').setAttribute('open', ''); }
   $('artdlg').scrollTop = 0;
 }

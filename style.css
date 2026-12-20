@@ -285,3 +285,12 @@ button.hero{width:100%;padding:0;font:inherit;cursor:pointer;text-align:left}
 @media(max-width:600px){.artcover{width:130px;margin-top:-50px}.artban{height:120px}.artmain h3{font-size:20px}}
 .mine{flex:0 1 380px;min-width:min(100%,300px)}
 .mine .pcard{border:1px solid var(--line)}
+.ww b{opacity:.7;font-weight:600}
+.eps{margin-top:10px;display:flex;flex-direction:column;gap:6px}
+.eplist{display:flex;flex-wrap:wrap;gap:6px}
+.eplist .chip{cursor:pointer;border:1px solid currentColor;background:transparent;color:var(--sky);border-radius:999px;padding:4px 10px;font:inherit;font-size:13px}
+.eplist .chip.x{opacity:.6;padding:4px 8px}
+.epplayer iframe{width:100%;aspect-ratio:16/9;border:0;border-radius:12px;background:#000}
+.epform{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;align-items:center}
+.epform input{flex:1 1 120px;min-width:0}
+.epform .note{flex-basis:100%}
