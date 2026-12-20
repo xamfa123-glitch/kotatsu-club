@@ -21,11 +21,8 @@ const CHIP = '<span class="chip"><svg width="12" height="12" viewBox="0 0 24 24"
 const hash = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
 const col = s => PAL[hash(s) % PAL.length];
 
-const SHOWS = [
-  { key: 'sg0', title: 'Shadow Gate · Episode 1', sub: 'The Weakest of Them All · animatic preview', tag: 'EP 1', len: '20 min', parts: [0, 1, 2, 3, 4].map(i => `video/ep01-part${i}.mp4`), poster: 'video/poster.jpg' },
-  { key: 'sg1', title: 'Shadow Gate · Fight sample', sub: 'Clip from episode 1', tag: 'CLIP', len: '10 s', parts: ['video/clip-fight.mp4'], poster: 'video/poster.jpg' },
-  { key: 'sg2', title: 'Shadow Gate · Opening cut', sub: 'Clip from episode 1', tag: 'CLIP', len: '10 s', parts: ['video/clip-cut.mp4'], poster: 'video/poster.jpg' }
-];
+// The club's own featured videos (files in video/). Empty for now: only member uploads.
+const SHOWS = [];
 
 // ---------- state ----------
 const S = {
@@ -34,7 +31,7 @@ const S = {
   events: [], rsvps: [], reports: [], claims: [], payLink: '',
   room: 'general', peers: [], roomCount: {}, profFilled: false, loaded: false
 };
-const TV = { show: 0, part: 0, key: 'sg0' };
+const TV = { show: 0, part: 0, key: null };
 let sb = null, lobby = null, curView = '';
 let seen = {}; try { seen = JSON.parse(localStorage.getItem('kc-seen') || '{}') || {}; } catch {}
 
@@ -353,7 +350,10 @@ const allShows = () => SHOWS.concat(S.videos.filter(v => vidUrl(v)).map(v => ({
 })));
 function drawPlaylist(){
   const all = allShows();
-  const i = all.findIndex(v => v.key === TV.key); TV.show = i < 0 ? 0 : i; if (i < 0) { TV.part = 0; TV.key = all[0].key; }
+  $('thgrid').hidden = !all.length; $('noVids').hidden = !!all.length;
+  if (!all.length) { TV.key = null; $('plist').innerHTML = ''; return; }
+  const i = all.findIndex(v => v.key === TV.key); TV.show = i < 0 ? 0 : i;
+  if (i < 0) { const first = !TV.key; TV.part = 0; TV.key = all[0].key; if (first || !$('player').src) { const pl = $('player'); pl.src = all[0].parts[0]; pl.poster = all[0].poster || ''; } }
   $('plist').innerHTML = all.map((v, n) => `<li><button type="button" data-show="${n}" aria-current="${n === TV.show}"><span class="tag${v.tag === 'FAN' ? ' fan' : ''}" aria-hidden="true">${v.tag}</span><span><b>${esc(v.title)}</b><small>${esc(v.sub)} · ${esc(v.len)}</small></span></button>${v.id && S.me && (v.by === S.me || S.owner) ? `<button class="del" type="button" data-rmvid="${esc(v.id)}" aria-label="Remove ${esc(v.title)}">Remove</button>` : v.id && S.me ? `<button class="rep" type="button" data-report="video:${esc(v.id)}" data-what="${esc('Video: ' + v.title)}">Report</button>` : ''}</li>`).join('');
   const v = all[TV.show];
   $('nowTitle').textContent = v.title;
@@ -667,9 +667,33 @@ async function onSession(session){
   await loadAll(); startLobby();
 }
 
+// ---------- art gallery (AniList trending, official cover art) ----------
+const GAL = {};
+const imgOk = u => /^https:\/\/s4\.anilist\.co\/[^\s"'<>()]+$/.test(String(u || ''));
+async function loadGallery(type){
+  for (const b of $('gtabs').querySelectorAll('[data-g]')) b.setAttribute('aria-selected', b.dataset.g === type);
+  if (!GAL[type]) {
+    $('ggrid').innerHTML = '<li class="empty">Loading artwork…</li>';
+    const query = 'query($t:MediaType){Page(perPage:30){media(type:$t,sort:TRENDING_DESC,isAdult:false){id siteUrl title{english romaji} coverImage{extraLarge large} bannerImage}}}';
+    try {
+      const r = await fetch('https://graphql.anilist.co', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ query, variables: { t: type } }) });
+      GAL[type] = ((await r.json())?.data?.Page?.media || []).filter(m => Number.isInteger(m.id));
+    } catch { GAL[type] = null; }
+  }
+  const list = GAL[type];
+  if (!list || !list.length) { $('ggrid').innerHTML = '<li class="empty">Couldn’t load the artwork right now. Try again later.</li>'; $('ghero').hidden = true; GAL[type] = undefined; return; }
+  const link = m => `https://anilist.co/${type === 'MANGA' ? 'manga' : 'anime'}/${m.id}`;
+  const name = m => m.title?.english || m.title?.romaji || '';
+  const h = list.find(m => imgOk(m.bannerImage));
+  const hero = $('ghero');
+  if (h) { hero.hidden = false; hero.href = link(h); hero.style.backgroundImage = `url("${h.bannerImage}")`; hero.innerHTML = `<span>${esc(name(h))}</span>`; hero.setAttribute('aria-label', name(h) + ' on AniList'); }
+  else hero.hidden = true;
+  $('ggrid').innerHTML = list.map(m => { const src = m.coverImage?.extraLarge || m.coverImage?.large; return imgOk(src) ? `<li><a href="${link(m)}" target="_blank" rel="noopener"><img src="${esc(src)}" alt="${esc(name(m))} cover art" loading="lazy"><b>${esc(name(m))}</b></a></li>` : ''; }).join('');
+}
+$('gtabs').addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (b) loadGallery(b.dataset.g); });
+
 // ---------- start ----------
-drawColors(); drawTabs(); drawPlaylist(); route();
-load(TV.show, 0, false);
+drawColors(); drawTabs(); drawPlaylist(); route(); loadGallery('ANIME');
 const cfg = window.KC_CONFIG || {};
 if (!okHttps(cfg.supabaseUrl) || !cfg.supabaseKey) {
   setStatus('The club’s chat and shelf aren’t switched on yet, but you can already watch.');
