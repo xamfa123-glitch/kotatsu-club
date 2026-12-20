@@ -57,9 +57,9 @@
 </div>
 <div class="gallery" id="gallery" style="margin-top:36px">
 <div class="bar"><h2>Trending art</h2><div class="tabs" role="tablist" aria-label="Art type" id="gtabs"><button type="button" role="tab" data-g="ANIME" aria-selected="true">Anime</button><button type="button" role="tab" data-g="MANGA" aria-selected="false">Manga</button></div></div>
-<a class="hero" id="ghero" hidden target="_blank" rel="noopener"></a>
+<button class="hero" type="button" id="ghero" hidden></button>
 <ul class="ggrid" id="ggrid"><li class="empty">Loading artwork…</li></ul>
-<p class="note">Official cover art, live from <a href="https://anilist.co" target="_blank" rel="noopener">AniList</a>. Tap a picture to read more about the show.</p>
+<p class="note">Official cover art, live from <a href="https://anilist.co" target="_blank" rel="noopener">AniList</a>. Tap a picture to see it big and read about the show.</p>
 </div>
 <h2 style="margin-top:36px">Fan theater</h2>
 <p class="note" style="margin:6px 0 0">Anime made by members of the club. For everything else, the shelf links you to official streaming sites.</p>
@@ -76,8 +76,14 @@
 </div>
 <ul class="plist" id="plist"></ul>
 </div>
-<details class="card more" id="upMore"><summary>＋ Share your own anime</summary>
-<form class="add upl" id="upForm">
+<details class="card more" id="upMore"><summary>＋ Share your own anime <span class="chip creator">Creators</span></summary>
+<div class="subbox" id="subBox">
+<div><span class="chip creator" style="margin:0">Creator</span><h3 style="margin:8px 0 4px">Share your anime with the club</h3>
+<p class="note" style="margin:0">Creator subscribers can upload their own animations to the theater, get a Creator badge and help keep the club running.</p></div>
+<div class="buy"><div class="price">€2<small>/month</small></div><a class="btn" id="subBtn" href="#watch" aria-disabled="true">Subscriptions open soon</a><span class="note" id="subNote">Cancel any time.</span></div>
+</div>
+<form class="add upl" id="upForm" hidden>
+<p class="note" id="subMine"></p>
 <p class="note">Made something? Upload it, and once the owner has had a quick look everyone can watch it here. Only your own work: no clips from other studios. MP4 or WebM, up to 50 MB.</p>
 <div class="row">
 <label for="vtitle">Title<input id="vtitle" autocomplete="off" maxlength="80" placeholder="My first animation"></label>
@@ -133,6 +139,7 @@
 <h2>Me</h2>
 <p class="note">Make the club yours: pick a nickname, a colour and show what you love.</p>
 <div class="memgrid">
+<div class="mine" id="myCard" hidden><div id="myCardBody"></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn sm" type="button" id="editProf">Edit profile</button><button class="btn ghost sm" type="button" id="signOutBtn2">Sign out</button></div></div>
 <form class="card add" id="profForm">
 <h2>My profile</h2>
 <label for="pnick">Nickname<input id="pnick" autocomplete="off" maxlength="30" placeholder="What should we call you?"></label>
@@ -141,7 +148,7 @@
 <label for="pwatch">Watching right now<input id="pwatch" autocomplete="off" maxlength="80" placeholder="e.g. Spy x Family"></label>
 <label for="pgenre">Favourite genre<select id="pgenre"><option value="">Pick one</option><option>Action</option><option>Fantasy</option><option>Romance</option><option>Slice of life</option><option>Sci-fi</option><option>Comedy</option><option>Horror</option><option>Sports</option><option>Mystery</option></select></label>
 <label for="pbio">About me<textarea id="pbio" maxlength="200" placeholder="A line or two about you and your anime taste"></textarea></label>
-<button class="btn" type="submit">Save profile</button>
+<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" type="submit">Save profile</button><button class="btn ghost" type="button" id="profCancel" hidden>Cancel</button></div>
 <span id="profSaved" role="status"></span>
 <button class="btn ghost sm" type="button" id="signOutBtn" hidden>Sign out</button>
 </form>
@@ -169,7 +176,7 @@
 </div>
 <div class="side">
 <form class="card add" id="claimForm">
-<h2>Already paid?</h2>
+<h2>Paid but no badge?</h2>
 <p class="note" id="claimState">Tell the owner who you are so they can switch on your perks.</p>
 <label for="cref">Name on your payment<input id="cref" autocomplete="off" maxlength="80" placeholder="The name you paid with"></label>
 <button class="btn gold" type="submit">Send to the owner</button>
@@ -192,8 +199,10 @@
 <div class="card add" id="ownerBox" style="max-width:760px">
 <h2>Owner tools</h2>
 <form id="linkForm" style="display:flex;flex-direction:column;gap:10px">
-<label for="plink">Payment link (Stripe Payment Link)<input id="plink" type="url" autocomplete="off" placeholder="https://buy.stripe.com/…"></label>
-<button class="btn sm" type="submit">Save link</button>
+<label for="plink">€5 supporter pass link (Stripe Payment Link)<input id="plink" type="url" autocomplete="off" placeholder="https://buy.stripe.com/…"></label>
+<label for="slink">€2/month Creator subscription link (Stripe Payment Link)<input id="slink" type="url" autocomplete="off" placeholder="https://buy.stripe.com/…"></label>
+<label for="portlink">Manage-subscription link (Stripe customer portal)<input id="portlink" type="url" autocomplete="off" placeholder="https://billing.stripe.com/p/login/…"></label>
+<button class="btn sm" type="submit">Save links</button>
 </form>
 <h3 style="margin:8px 0 0;font-size:16px">Videos to review</h3>
 <p class="note">New member videos stay hidden until you approve them.</p>
@@ -231,6 +240,8 @@
 <div class="evchat"><h3>Party chat</h3><ul id="evmsgs"></ul>
 <form class="vcform" id="evChatForm"><label class="sr" for="evText">Message</label><input id="evText" autocomplete="off" maxlength="300" placeholder="Say something"><button class="btn sm" type="submit">Send</button></form></div>
 <button class="x" type="button" id="evclose" aria-label="Close">×</button></dialog>
+
+<dialog id="artdlg" aria-label="Artwork"><div id="artbody"></div><button class="x" type="button" id="artclose" aria-label="Close">×</button></dialog>
 
 <dialog id="adlg" aria-label="Anime details"><div id="abody"></div><button class="x" type="button" id="aclose" aria-label="Close">×</button></dialog>
 

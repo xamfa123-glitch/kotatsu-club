@@ -39,3 +39,19 @@ plain files (each under 30 MB). Member uploads go to the Supabase `videos` bucke
 - Member videos stay hidden until the owner approves them.
 - Slow mode: the database refuses more than one chat message every 2 seconds per person.
 - Only original work in the theater. For other anime the shelf links to official streaming sites.
+
+## Payments (Stripe)
+
+Two products, both as Stripe **Payment Links**:
+- **Supporter pass**: €5 one-time. Paste its link in Owner → "€5 supporter pass link".
+- **Creator subscription**: €2/month (recurring). Paste its link in Owner → "Creator subscription link".
+  Only Creator subscribers (and the owner) can upload videos.
+
+The site adds `client_reference_id=<member id>` to the links, and the `stripe-webhook` Edge Function
+(`supabase/functions/stripe-webhook`) switches perks on and off automatically:
+1. Stripe → Developers → Webhooks → Add endpoint:
+   `https://kqoqjdicdlgmeuwoczyv.supabase.co/functions/v1/stripe-webhook`, events
+   `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`.
+2. Supabase → Edge Functions → Secrets: `STRIPE_WEBHOOK_SECRET` (the endpoint's `whsec_…`) and
+   `STRIPE_SECRET_KEY` (a restricted key with Subscriptions: Read).
+3. Optional: Stripe customer portal link → Owner → "Manage-subscription link", so subscribers can cancel themselves.

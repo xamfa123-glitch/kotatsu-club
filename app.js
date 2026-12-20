@@ -28,7 +28,7 @@ const SHOWS = [];
 const S = {
   me: null, email: '', owner: false, banned: false,
   roles: {}, profiles: {}, msgs: {}, anime: [], likes: [], videos: [], vlikes: [], vcomments: [],
-  events: [], rsvps: [], reports: [], claims: [], payLink: '',
+  events: [], rsvps: [], reports: [], claims: [], payLink: '', subs: {}, subLink: '', portalLink: '',
   room: 'general', peers: [], roomCount: {}, profFilled: false, loaded: false
 };
 const TV = { show: 0, part: 0, key: null };
@@ -37,6 +37,9 @@ let seen = {}; try { seen = JSON.parse(localStorage.getItem('kc-seen') || '{}') 
 
 const prof = id => S.profiles[id] || {};
 const isSup = id => !!S.roles[id]?.supporter;
+const isCreator = id => { const r = S.subs[id]; return !!r && ['active', 'trialing', 'past_due'].includes(r.status) && (!r.current_period_end || ms(r.current_period_end) > Date.now() - 3 * 864e5); };
+const canUpload = () => !!S.me && (S.owner || isCreator(S.me));
+const CCHIP = '<span class="chip creator">Creator</span>';
 const nameOf = id => prof(id).nick || (id === S.me ? 'You' : 'Fan');
 const colOf = id => { const c = prof(id).color; return (PAL.includes(c) || (isSup(id) && PAL2.includes(c))) ? c : col(id); };
 const setStatus = t => { $('status').textContent = t || ''; };
@@ -101,7 +104,7 @@ function drawMsgs(){
   box.innerHTML = list.map(m => {
     const host = m.is_host, n = host ? 'Kotatsu Host' : nameOf(m.user_id), c = host ? '#FFD66B' : colOf(m.user_id);
     const canDel = S.me && (m.user_id === S.me || S.owner);
-    return `<li><div class="av" aria-hidden="true" style="background:${c}">${esc(n[0].toUpperCase())}</div><div style="flex:1;min-width:0"><div class="who">${host ? `<b>${esc(n)}</b>` : `<button class="nm" type="button" data-prof="${esc(m.user_id)}">${esc(n)}</button>${isSup(m.user_id) ? CHIP : ''}`}<time datetime="${esc(m.created_at)}">${esc(fmtTime(m.created_at))}</time>${canDel ? `<button class="del" type="button" data-del="${esc(m.id)}" aria-label="Delete message">Delete</button>` : ''}${S.me && m.user_id !== S.me && !host ? `<button class="rep" type="button" data-report="message:${esc(m.id)}" data-what="${esc('Message: ' + m.body.slice(0, 80))}">Report</button>` : ''}</div>${m.spoiler ? `<details class="sp"><summary>Spoiler, tap to show</summary><p class="txt">${esc(m.body)}</p></details>` : `<p class="txt">${esc(m.body)}</p>`}${m.video_key && keyOk(m.video_key) ? `<button class="watchbtn" type="button" data-watch="${esc(m.video_key)}">▶ Watch now</button>` : ''}</div></li>`;
+    return `<li><div class="av" aria-hidden="true" style="background:${c}">${esc(n[0].toUpperCase())}</div><div style="flex:1;min-width:0"><div class="who">${host ? `<b>${esc(n)}</b>` : `<button class="nm" type="button" data-prof="${esc(m.user_id)}">${esc(n)}</button>${isSup(m.user_id) ? CHIP : ''}${isCreator(m.user_id) ? CCHIP : ''}`}<time datetime="${esc(m.created_at)}">${esc(fmtTime(m.created_at))}</time>${canDel ? `<button class="del" type="button" data-del="${esc(m.id)}" aria-label="Delete message">Delete</button>` : ''}${S.me && m.user_id !== S.me && !host ? `<button class="rep" type="button" data-report="message:${esc(m.id)}" data-what="${esc('Message: ' + m.body.slice(0, 80))}">Report</button>` : ''}</div>${m.spoiler ? `<details class="sp"><summary>Spoiler, tap to show</summary><p class="txt">${esc(m.body)}</p></details>` : `<p class="txt">${esc(m.body)}</p>`}${m.video_key && keyOk(m.video_key) ? `<button class="watchbtn" type="button" data-watch="${esc(m.video_key)}">▶ Watch now</button>` : ''}</div></li>`;
   }).join('');
   if (atBottom || drawMsgs.stick) { box.scrollTop = box.scrollHeight; drawMsgs.stick = false; }
 }
@@ -284,11 +287,11 @@ function card(id){
   const r = S.roles[id] || {};
   const adminBtns = S.owner && id !== S.me ? `<p style="margin:12px 0 0"><button class="btn sm ghost" type="button" data-ban="${esc(id)}" data-on="${r.banned ? 0 : 1}">${r.banned ? 'Unban' : 'Ban from posting'}</button></p>` : '';
   const rep = S.me && id !== S.me ? `<button class="rep" type="button" data-report="profile:${esc(id)}" data-what="${esc('Profile: ' + n)}">Report</button>` : '';
-  return `<div class="pcard"><div class="ban" style="background:${c}"></div><div class="in"><div class="av" aria-hidden="true" style="background:${c}">${esc(n[0].toUpperCase())}</div><h3>${esc(n)}${isSup(id) ? CHIP : ''}${r.banned ? ' <span class="note">(banned)</span>' : ''}</h3>${isSup(id) && p.fav ? `<p class="chip" style="margin:6px 0 0">Pinned: ${esc(p.fav)}</p>` : ''}${p.bio ? `<p class="bio">${esc(p.bio)}</p>` : ''}<dl>${isSup(id) ? '' : row('Favourite anime', p.fav)}${row('Watching right now', p.watching)}${row('Favourite genre', p.genre)}</dl><p class="cnt">${msgs} recent messages · ${shows} shows added ${rep}</p>${adminBtns}</div></div>`;
+  return `<div class="pcard"><div class="ban" style="background:${c}"></div><div class="in"><div class="av" aria-hidden="true" style="background:${c}">${esc(n[0].toUpperCase())}</div><h3>${esc(n)}${isSup(id) ? CHIP : ''}${isCreator(id) ? CCHIP : ''}${r.banned ? ' <span class="note">(banned)</span>' : ''}</h3>${isSup(id) && p.fav ? `<p class="chip" style="margin:6px 0 0">Pinned: ${esc(p.fav)}</p>` : ''}${p.bio ? `<p class="bio">${esc(p.bio)}</p>` : ''}<dl>${isSup(id) ? '' : row('Favourite anime', p.fav)}${row('Watching right now', p.watching)}${row('Favourite genre', p.genre)}</dl><p class="cnt">${msgs} recent messages · ${shows} shows added ${rep}</p>${adminBtns}</div></div>`;
 }
 function drawMembers(){
   if (!S.loaded) { $('memlist').innerHTML = `<li class="empty">${sb ? 'Loading members…' : 'Members show up once the club is connected.'}</li>`; return; }
-  const ids = Object.keys(S.profiles).filter(i => { const p = S.profiles[i]; return p.fav || p.bio || p.watching || i === S.me; });
+  const ids = Object.keys(S.profiles).filter(i => { const p = S.profiles[i]; return (p.fav || p.bio || p.watching) && !(i === S.me && !$('myCard').hidden); });
   ids.sort((a, b) => (a === S.me ? -1 : b === S.me ? 1 : (isSup(b) - isSup(a)) || ms(S.profiles[b].updated_at) - ms(S.profiles[a].updated_at)));
   $('memlist').innerHTML = ids.length ? ids.slice(0, 200).map(i => `<li>${card(i)}</li>`).join('') : '<li class="empty">No profiles yet. Fill in yours and be the first.</li>';
 }
@@ -314,7 +317,8 @@ $('profForm').addEventListener('submit', async e => {
   $('profSaved').textContent = 'Saving…';
   const { error } = await sb.from('profiles').update(data).eq('id', S.me);
   if (error) { $('profSaved').textContent = ''; return fail(error); }
-  $('profSaved').textContent = 'Saved. Everyone can see your profile now.';
+  $('profSaved').textContent = '';
+  S.editing = false; setStatus('Profile saved. Everyone can see it now.');
   try { localStorage.setItem('kc-welcome', '1'); } catch {} drawWelcome();
   refresh('profiles');
 });
@@ -333,22 +337,33 @@ document.addEventListener('click', async e => {
 $('pclose').addEventListener('click', () => $('pdlg').close());
 $('pdlg').addEventListener('click', e => { if (e.target === $('pdlg')) $('pdlg').close(); });
 
+const hasProfile = id => { const p = S.profiles[id]; return !!p && !!(p.fav || p.bio || p.watching || p.genre || (p.updated_at && p.created_at && ms(p.updated_at) - ms(p.created_at) > 2000)); };
+function drawMine(){
+  const show = !!S.me && S.loaded && hasProfile(S.me) && !S.editing;
+  $('myCard').hidden = !show; $('profForm').hidden = show;
+  $('profCancel').hidden = !(S.me && hasProfile(S.me));
+  if (show) $('myCardBody').innerHTML = card(S.me);
+}
+$('editProf').addEventListener('click', () => { S.editing = true; S.profFilled = false; fillForm(); drawMine(); $('pnick').focus(); });
+$('profCancel').addEventListener('click', () => { S.editing = false; drawMine(); });
+$('signOutBtn2').addEventListener('click', async () => { await sb.auth.signOut(); });
 function drawWelcome(){ let gone = false; try { gone = localStorage.getItem('kc-welcome') === '1'; } catch {} const p = prof(S.me); $('welcome').hidden = gone || !S.me || !S.loaded || !!(p.fav || p.bio || p.watching); }
 $('welcomeX').addEventListener('click', () => { try { localStorage.setItem('kc-welcome', '1'); } catch {} $('welcome').hidden = true; });
 
 // ---------- supporter pass ----------
 function drawSupport(){
   const b = $('buyBtn');
-  if (okHttps(S.payLink)) { b.href = S.payLink; b.target = '_blank'; b.rel = 'noopener'; b.removeAttribute('aria-disabled'); b.textContent = 'Support for €5'; $('buyNote').textContent = 'Opens the payment page in a new tab. Then come back and tell us below.'; }
+  if (okHttps(S.payLink) && !S.me) { b.href = '#support'; b.removeAttribute('target'); b.removeAttribute('aria-disabled'); b.textContent = 'Sign in to support'; $('buyNote').textContent = 'Sign in first so your perks land on your account.'; }
+  else if (okHttps(S.payLink)) { const u = new URL(S.payLink); u.searchParams.set('client_reference_id', S.me); if (S.email) u.searchParams.set('prefilled_email', S.email); b.href = u.toString(); b.target = '_blank'; b.rel = 'noopener'; b.removeAttribute('aria-disabled'); b.textContent = 'Support for €5'; $('buyNote').textContent = 'Opens the payment page in a new tab. Your perks switch on by themselves a few seconds after paying.'; }
   else { b.href = '#support'; b.removeAttribute('target'); b.setAttribute('aria-disabled', 'true'); b.textContent = 'Payments open soon'; $('buyNote').textContent = 'The owner hasn’t added a payment link yet.'; }
   const ids = Object.keys(S.roles).filter(isSup).sort((a, c) => ms(S.roles[a].supporter_since || 0) - ms(S.roles[c].supporter_since || 0));
   $('wallList').innerHTML = ids.length ? ids.map(i => `<li><button class="chip nm" type="button" data-prof="${esc(i)}" style="font-size:13px;padding:6px 12px;margin:0">${esc(nameOf(i))}</button></li>`).join('') : '<li class="note">No supporters yet. Be the first.</li>';
   const st = $('claimState'), mine = S.claims.find(c => c.user_id === S.me);
   const lock = S.me && isSup(S.me);
   $('claimForm').querySelectorAll('input,button').forEach(el => el.disabled = !!lock);
-  st.textContent = lock ? 'You’re a supporter. Thank you! Your perks are on.' : mine ? 'Sent. The owner will switch on your perks after checking the payment.' : 'Tell the owner who you are so they can switch on your perks.';
+  st.textContent = lock ? 'You’re a supporter. Thank you! Your perks are on.' : mine ? 'Sent. The owner will switch on your perks after checking the payment.' : 'Paid but no badge after a minute? Tell the owner here and they’ll switch it on.';
 }
-$('buyBtn').addEventListener('click', e => { if ($('buyBtn').getAttribute('aria-disabled')) e.preventDefault(); });
+$('buyBtn').addEventListener('click', e => { if ($('buyBtn').getAttribute('aria-disabled')) e.preventDefault(); else if (!S.me) { e.preventDefault(); openAuth('in'); } });
 $('claimForm').addEventListener('submit', async e => {
   e.preventDefault();
   const ref = $('cref').value.trim().slice(0, 80); if (!ref) return $('cref').focus();
@@ -430,6 +445,7 @@ $('upForm').addEventListener('submit', async e => {
   if (!$('vown').checked) return say('Tick the box to confirm it is your own work.');
   if (!sb) return say('The club isn’t connected yet.');
   if (needSignIn('share a video')) return;
+  if (!canUpload()) return say('Sharing videos is for Creator subscribers.');
   $('upBtn').disabled = true; say('Uploading… keep this page open.');
   try {
     const seconds = await vidLen(f), ext = f.type === 'video/webm' ? 'webm' : 'mp4';
@@ -443,6 +459,24 @@ $('upForm').addEventListener('submit', async e => {
     await refresh('videos');
   } catch (err) { say(/exceeded|too large|413/i.test(String(err?.message || err?.statusCode)) ? 'That file is too big for the club’s storage.' : 'The upload didn’t work. Try again.'); console.warn(err); }
   finally { $('upBtn').disabled = false; }
+});
+
+function drawSub(){
+  const ok = canUpload();
+  $('subBox').hidden = ok; $('upForm').hidden = !ok;
+  const b = $('subBtn');
+  if (!S.me) { b.href = '#watch'; b.removeAttribute('target'); b.removeAttribute('aria-disabled'); b.textContent = 'Sign in to subscribe'; $('subNote').textContent = 'Cancel any time.'; }
+  else if (okHttps(S.subLink)) {
+    const u = new URL(S.subLink); u.searchParams.set('client_reference_id', S.me); if (S.email) u.searchParams.set('prefilled_email', S.email);
+    b.href = u.toString(); b.target = '_blank'; b.rel = 'noopener'; b.removeAttribute('aria-disabled'); b.textContent = 'Subscribe for €2/month';
+    $('subNote').textContent = S.subs[S.me] && !isCreator(S.me) ? 'Your subscription has ended. Subscribe again to keep sharing.' : 'Cancel any time. Your upload box opens here a few seconds after paying.';
+  } else { b.href = '#watch'; b.removeAttribute('target'); b.setAttribute('aria-disabled', 'true'); b.textContent = 'Subscriptions open soon'; $('subNote').textContent = 'The owner is still setting up payments.'; }
+  $('subMine').innerHTML = S.owner && !isCreator(S.me) ? 'You’re the owner, so you can always upload.' : isCreator(S.me) ? `You’re a Creator subscriber. Thank you!${okHttps(S.portalLink) ? ` <a href="${esc(S.portalLink)}" target="_blank" rel="noopener">Manage or cancel your subscription</a>` : ''}` : '';
+}
+$('subBtn').addEventListener('click', e => {
+  if (!S.me) { e.preventDefault(); openAuth('in'); return; }
+  if ($('subBtn').getAttribute('aria-disabled')) e.preventDefault();
+  else setStatus('Finish paying in the new tab. Your upload box opens here by itself.');
 });
 
 // likes, comments, live reactions
@@ -600,6 +634,8 @@ function drawOwner(){
   $('ownerTab').hidden = !S.owner;
   if (!S.owner) { if (curView === 'owner') showView('watch'); return; }
   if (document.activeElement !== $('plink') && !$('plink').value) $('plink').value = S.payLink;
+  if (document.activeElement !== $('slink') && !$('slink').value) $('slink').value = S.subLink;
+  if (document.activeElement !== $('portlink') && !$('portlink').value) $('portlink').value = S.portalLink;
   const pend = S.videos.filter(v => !v.approved);
   $('vreview').innerHTML = pend.length ? pend.map(v => `<div class="oitem"><div><b>${esc(v.title)}</b><div class="note">by ${esc(nameOf(v.user_id))}${v.descr ? ' · ' + esc(v.descr) : ''}</div></div><button class="btn sm ghost" type="button" data-watch="${esc(v.id)}">Watch</button><button class="btn sm sky" type="button" data-approve-v="${esc(v.id)}">Approve</button><button class="btn sm ghost" type="button" data-reject-v="${esc(v.id)}">Reject</button></div>`).join('') : '<p class="note">Nothing to review.</p>';
   $('reports').innerHTML = S.reports.length ? S.reports.map(r => `<div class="oitem"><div><b>${esc(r.reason)}</b><div class="note">${esc(r.what || r.target_type)}${r.note ? ' · “' + esc(r.note) + '”' : ''} · reported by ${esc(nameOf(r.user_id))}</div></div>${r.target_type !== 'profile' ? `<button class="btn sm" type="button" data-rmitem="${esc(r.id)}">Remove it</button>` : `<button class="btn sm ghost" type="button" data-prof="${esc(r.target_id)}">Open profile</button>`}<button class="btn sm ghost" type="button" data-dismiss-r="${esc(r.id)}">Dismiss</button></div>`).join('') : '<p class="note">No reports.</p>';
@@ -633,11 +669,11 @@ $('ownerBox').addEventListener('click', async e => {
 });
 $('linkForm').addEventListener('submit', async e => {
   e.preventDefault(); if (!S.owner) return;
-  const v = $('plink').value.trim();
-  if (v && !okHttps(v)) return setStatus('The payment link must start with https://');
-  const { error } = await sb.from('settings').upsert({ key: 'pay_link', value: v });
+  const rows = [['pay_link', $('plink').value.trim()], ['sub_link', $('slink').value.trim()], ['portal_link', $('portlink').value.trim()]];
+  if (rows.some(([, v]) => v && !okHttps(v))) return setStatus('Links must start with https://');
+  const { error } = await sb.from('settings').upsert(rows.map(([key, value]) => ({ key, value })));
   if (error) return fail(error);
-  setStatus(v ? 'Payment link saved.' : 'Payment link removed.'); refresh('settings');
+  setStatus('Links saved.'); refresh('settings');
 });
 // ---------- presence ----------
 function drawHere(){
@@ -676,10 +712,11 @@ const LOADERS = {
   rsvps: async () => { const { data } = await sb.from('rsvps').select('event_id,user_id').limit(5000); S.rsvps = data || []; },
   reports: async () => { if (!S.owner) { S.reports = []; return; } const { data } = await sb.from('reports').select('*').order('created_at', { ascending: false }).limit(300); S.reports = data || []; },
   claims: async () => { if (!S.me) { S.claims = []; return; } const { data } = await sb.from('claims').select('*').limit(500); S.claims = data || []; },
-  settings: async () => { const { data } = await sb.from('settings').select('key,value'); S.payLink = (data || []).find(r => r.key === 'pay_link')?.value || ''; }
+  settings: async () => { const { data } = await sb.from('settings').select('key,value'); const g = k => (data || []).find(r => r.key === k)?.value || ''; S.payLink = g('pay_link'); S.subLink = g('sub_link'); S.portalLink = g('portal_link'); },
+  subscriptions: async () => { const { data } = await sb.from('subscriptions').select('user_id,status,current_period_end').limit(5000); S.subs = {}; for (const r of data || []) S.subs[r.user_id] = r; }
 };
 function drawAll(){
-  drawTabs(); drawMsgs(); drawShelf(); drawMembers(); drawColors(); fillForm(); drawSupport(); drawPlaylist(); drawParties(); drawOwner(); drawWelcome(); drawAuth();
+  drawTabs(); drawMsgs(); drawShelf(); drawMembers(); drawColors(); fillForm(); drawSupport(); drawMine(); drawPlaylist(); drawParties(); drawSub(); drawOwner(); drawWelcome(); drawAuth();
   if (S.peers.length) drawHere();
 }
 const timers = {};
@@ -775,11 +812,15 @@ async function onSession(session){
 // ---------- art gallery (AniList trending, official cover art) ----------
 const GAL = {};
 const imgOk = coverOk;
+let galType = 'ANIME';
+const plain = t => String(t || '').replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]*>/g, '').replace(/&quot;/g, '"').replace(/&#039;/g, "'").replace(/&amp;/g, '&').replace(/\n{3,}/g, '\n\n').trim();
+const gName = m => m.title?.english || m.title?.romaji || '';
 async function loadGallery(type){
+  galType = type;
   for (const b of $('gtabs').querySelectorAll('[data-g]')) b.setAttribute('aria-selected', b.dataset.g === type);
   if (!GAL[type]) {
     $('ggrid').innerHTML = '<li class="empty">Loading artwork…</li>';
-    const query = 'query($t:MediaType){Page(perPage:30){media(type:$t,sort:TRENDING_DESC,isAdult:false){id siteUrl title{english romaji} coverImage{extraLarge large} bannerImage}}}';
+    const query = 'query($t:MediaType){Page(perPage:30){media(type:$t,sort:TRENDING_DESC,isAdult:false){id title{english romaji native} coverImage{extraLarge large color} bannerImage description(asHtml:false) genres averageScore episodes chapters seasonYear startDate{year} format}}}';
     try {
       const r = await fetch('https://graphql.anilist.co', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ query, variables: { t: type } }) });
       GAL[type] = ((await r.json())?.data?.Page?.media || []).filter(m => Number.isInteger(m.id));
@@ -787,15 +828,44 @@ async function loadGallery(type){
   }
   const list = GAL[type];
   if (!list || !list.length) { $('ggrid').innerHTML = '<li class="empty">Couldn’t load the artwork right now. Try again later.</li>'; $('ghero').hidden = true; GAL[type] = undefined; return; }
-  const link = m => `https://anilist.co/${type === 'MANGA' ? 'manga' : 'anime'}/${m.id}`;
-  const name = m => m.title?.english || m.title?.romaji || '';
-  const h = list.find(m => imgOk(m.bannerImage));
-  const hero = $('ghero');
-  if (h) { hero.hidden = false; hero.href = link(h); hero.style.backgroundImage = `url("${h.bannerImage}")`; hero.innerHTML = `<span>${esc(name(h))}</span>`; hero.setAttribute('aria-label', name(h) + ' on AniList'); }
+  const hi = list.findIndex(m => imgOk(m.bannerImage)), hero = $('ghero');
+  if (hi >= 0) { const h = list[hi]; hero.hidden = false; hero.dataset.art = hi; hero.style.backgroundImage = `url("${h.bannerImage}")`; hero.innerHTML = `<span>${esc(gName(h))}</span>`; hero.setAttribute('aria-label', 'Open ' + gName(h)); }
   else hero.hidden = true;
-  $('ggrid').innerHTML = list.map(m => { const src = m.coverImage?.extraLarge || m.coverImage?.large; return imgOk(src) ? `<li><a href="${link(m)}" target="_blank" rel="noopener"><img src="${esc(src)}" alt="${esc(name(m))} cover art" loading="lazy"><b>${esc(name(m))}</b></a></li>` : ''; }).join('');
+  $('ggrid').innerHTML = list.map((m, i) => { const src = m.coverImage?.extraLarge || m.coverImage?.large; return imgOk(src) ? `<li><button class="gart" type="button" data-art="${i}"><img src="${esc(src)}" alt="${esc(gName(m))} cover art" loading="lazy"><b>${esc(gName(m))}</b></button></li>` : ''; }).join('');
+}
+function openArt(i){
+  const m = GAL[galType]?.[i]; if (!m) return;
+  const name = gName(m), src = m.coverImage?.extraLarge || m.coverImage?.large, anime = galType === 'ANIME', t = encodeURIComponent(name);
+  const year = m.seasonYear || m.startDate?.year;
+  const bits = [m.format ? m.format.replace(/_/g, ' ').toLowerCase().replace(/^\w/, c => c.toUpperCase()) : '', year, anime ? (m.episodes ? m.episodes + ' episodes' : '') : (m.chapters ? m.chapters + ' chapters' : ''), Number.isInteger(m.averageScore) ? `★ ${(m.averageScore / 10).toFixed(1)}` : ''].filter(Boolean);
+  const inLib = anime && S.anime.find(a => a.anilist_id === m.id || a.title.toLowerCase() === name.toLowerCase());
+  const desc = plain(m.description);
+  $('artbody').innerHTML = `${imgOk(m.bannerImage) ? `<div class="artban" style="background-image:url('${esc(m.bannerImage)}')"></div>` : ''}<div class="artmain"><img class="artcover" src="${esc(src)}" alt="${esc(name)} cover art"><div class="info"><h3>${esc(name)}</h3>${m.title?.native ? `<span class="note">${esc(m.title.native)}</span>` : ''}<span class="ani">${esc(bits.join(' · '))}</span>${(m.genres || []).length ? `<span class="genres">${m.genres.slice(0, 5).map(g => `<span>${esc(g)}</span>`).join('')}</span>` : ''}<div class="acts">${anime ? (inLib ? `<button class="btn sm ghost" type="button" data-openlib="${esc(inLib.id)}">In the library ✓</button>` : `<button class="btn sm sky" type="button" data-artadd="${i}">＋ Add to library</button>`) : ''}<a class="btn sm ghost" href="https://anilist.co/${anime ? 'anime' : 'manga'}/${m.id}" target="_blank" rel="noopener">More on AniList ↗</a></div>${anime ? `<span class="ww">Watch: <a href="https://www.justwatch.com/us/search?q=${t}" target="_blank" rel="noopener">Where to stream</a><a href="https://www.crunchyroll.com/search?q=${t}" target="_blank" rel="noopener">Crunchyroll</a><a href="https://www.netflix.com/search?q=${t}" target="_blank" rel="noopener">Netflix</a></span>` : ''}</div></div>${desc ? `<p class="artdesc">${esc(desc.length > 900 ? desc.slice(0, 880).replace(/\s+\S*$/, '') + '…' : desc)}</p>` : ''}`;
+  try { $('artdlg').showModal(); } catch { $('artdlg').setAttribute('open', ''); }
+  $('artdlg').scrollTop = 0;
 }
 $('gtabs').addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (b) loadGallery(b.dataset.g); });
+$('ggrid').addEventListener('click', e => { const b = e.target.closest('[data-art]'); if (b) openArt(+b.dataset.art); });
+$('ghero').addEventListener('click', () => openArt(+$('ghero').dataset.art));
+$('artclose').addEventListener('click', () => $('artdlg').close());
+$('artdlg').addEventListener('click', async e => {
+  if (e.target === $('artdlg')) return $('artdlg').close();
+  const ol = e.target.closest('[data-openlib]');
+  if (ol) { $('artdlg').close(); location.hash = '#shelf'; S.openId = ol.dataset.openlib; drawDetail(S.openId); try { $('adlg').showModal(); } catch {} return; }
+  const b = e.target.closest('[data-artadd]'); if (!b) return;
+  if (!sb) return setStatus('The library isn’t connected yet.');
+  if (needSignIn('add anime')) return;
+  const m = GAL[galType]?.[+b.dataset.artadd]; if (!m) return;
+  const en = toEntry(m);
+  if (S.anime.some(a => a.title.toLowerCase() === en.title.toLowerCase())) { b.textContent = 'In the library ✓'; return; }
+  b.disabled = true;
+  const { error } = await sb.from('anime').insert({ title: en.title, genre: en.genre || 'Action', status: 'Want to watch', why: null, anilist_id: en.anilist_id, cover_url: en.cover_url, score: en.score, episodes: en.episodes, year: en.year, user_id: S.me });
+  b.disabled = false;
+  if (error) return fail(error);
+  b.textContent = 'Added ✓ (Want to watch)'; b.classList.add('ghost');
+  refresh('anime');
+  post('general', `Added ${en.title} to the library (want to watch).`).catch(() => {});
+});
 
 // ---------- start ----------
 drawColors(); drawTabs(); drawPlaylist(); route(); loadGallery('ANIME');
