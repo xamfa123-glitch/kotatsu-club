@@ -1221,3 +1221,21 @@ if (!okHttps(cfg.supabaseUrl) || !cfg.supabaseKey) {
 }
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+
+// ---------- "Get the app" button (installable web app) ----------
+let installEvt = null;
+const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+function drawAppBtn(){ $('appBtn').hidden = standalone(); }
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; drawAppBtn(); });
+addEventListener('appinstalled', () => { installEvt = null; drawAppBtn(); setStatus('Installed! Kotatsu Club is on your home screen.'); });
+$('appBtn').addEventListener('click', async () => {
+  if (installEvt) { installEvt.prompt(); const r = await installEvt.userChoice.catch(() => null); if (r?.outcome === 'accepted') installEvt = null; return; }
+  $('appbody').innerHTML = isIOS()
+    ? '<ol class="steps"><li>Open this site in <b>Safari</b>.</li><li>Tap the <b>Share</b> button (square with an arrow).</li><li>Tap <b>Add to Home Screen</b>, then <b>Add</b>.</li></ol>'
+    : '<ol class="steps"><li>Open this site in <b>Chrome</b>.</li><li>Tap the <b>⋮ menu</b> at the top right.</li><li>Tap <b>Install app</b> or <b>Add to Home screen</b>.</li></ol><p class="note">On a computer, look for the install icon at the right end of the address bar.</p>';
+  try { $('appdlg').showModal(); } catch { $('appdlg').setAttribute('open', ''); }
+});
+$('appclose').addEventListener('click', () => $('appdlg').close());
+$('appdlg').addEventListener('click', e => { if (e.target === $('appdlg')) $('appdlg').close(); });
+drawAppBtn();

@@ -32,6 +32,7 @@
 <body>
 <header><div class="wrap">
 <a class="logo" href="#watch"><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect x="3" y="12" width="28" height="10" rx="3" fill="none" stroke="#FF7A90" stroke-width="2.5"/><path d="M7 22v8M27 22v8M10 12c0-5 14-5 14 0" fill="none" stroke="#FF7A90" stroke-width="2.5" stroke-linecap="round"/></svg><span>Kotatsu Club</span></a>
+<button class="appbtn" type="button" id="appBtn"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 19h14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="long">Get the </span>app</button>
 <nav class="tabbar" aria-label="Sections">
 <a href="#watch" data-tab="watch"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg><span>Watch</span></a>
 <a href="#chat" data-tab="chat"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>Chat</span><b class="badge" id="chatBadge" hidden></b></a>
@@ -281,6 +282,8 @@
 <div class="evchat"><h3>Party chat</h3><ul id="evmsgs"></ul>
 <form class="vcform" id="evChatForm"><label class="sr" for="evText">Message</label><input id="evText" autocomplete="off" maxlength="300" placeholder="Say something"><button class="btn sm" type="submit">Send</button></form></div>
 <button class="x" type="button" id="evclose" aria-label="Close">×</button></dialog>
+
+<dialog id="appdlg" aria-label="Install the app"><h2 style="margin:0 0 10px">Get the Kotatsu Club app</h2><div id="appbody"></div><button class="x" type="button" id="appclose" aria-label="Close">×</button></dialog>
 
 <dialog id="ndlg" aria-label="Notifications"><h2 style="margin:0 0 10px">Notifications</h2><ul id="nlist" class="nlist"></ul><button class="x" type="button" id="nclose" aria-label="Close">×</button></dialog>
 

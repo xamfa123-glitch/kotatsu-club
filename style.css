@@ -366,3 +366,10 @@ button.hero{width:100%;padding:0;font:inherit;cursor:pointer;text-align:left}
 @media(max-width:700px){.bell{width:40px;height:40px}}
 @media(min-width:701px) and (max-width:1100px){.tabbar a{padding:0 10px;font-size:15px}.tabbar a svg{display:none}}
 @media(max-width:700px){#msgs{height:calc(100vh - 470px);height:calc(100dvh - 470px);min-height:200px}}
+
+.appbtn{display:inline-flex;align-items:center;gap:5px;margin-left:10px;min-height:34px;padding:0 12px;border-radius:999px;border:1px solid var(--pink);background:transparent;color:var(--pink);font:600 13px Inter,sans-serif;cursor:pointer;white-space:nowrap}
+.appbtn:hover{background:var(--pink);color:var(--bg)}
+#appdlg{width:min(420px,92vw)}
+.steps{margin:0 0 8px;padding-left:22px;display:flex;flex-direction:column;gap:8px}
+@media(max-width:700px){.appbtn{margin-left:8px;padding:0 10px;min-height:32px;font-size:12px}}
+@media(max-width:480px){.appbtn .long{display:none}.appbtn{text-transform:capitalize}.logo span{font-size:19px}}
