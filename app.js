@@ -28,7 +28,7 @@ const SHOWS = [];
 const S = {
   me: null, email: '', owner: false, banned: false,
   roles: {}, profiles: {}, msgs: {}, anime: [], likes: [], videos: [], vlikes: [], vcomments: [],
-  events: [], rsvps: [], reports: [], claims: [], payLink: '', subs: {}, subLink: '', portalLink: '',
+  events: [], rsvps: [], reports: [], claims: [], payLink: '', mediaBase: '', subs: {}, subLink: '', portalLink: '',
   room: 'general', peers: [], roomCount: {}, profFilled: false, loaded: false
 };
 const TV = { show: 0, part: 0, key: null };
@@ -393,7 +393,18 @@ $('rForm').addEventListener('submit', async e => {
 });
 
 // ---------- theater ----------
-const vidUrl = v => /^[0-9a-f-]{36}\/[A-Za-z0-9-]+\.(mp4|webm)$/.test(v.path) ? sb.storage.from('videos').getPublicUrl(v.path).data.publicUrl : '';
+const R2KEY = /^r2:([0-9a-f-]{36}\/[0-9a-f-]{36}\.(mp4|webm))$/;
+const useR2 = () => okHttps(S.mediaBase);
+const vidUrl = v => { const m = R2KEY.exec(v.path); if (m) return useR2() ? S.mediaBase.replace(/\/+$/, '') + '/' + m[1] : ''; return /^[0-9a-f-]{36}\/[A-Za-z0-9-]+\.(mp4|webm)$/.test(v.path) ? sb.storage.from('videos').getPublicUrl(v.path).data.publicUrl : ''; };
+const dropFile = path => { const m = R2KEY.exec(path); if (m) sb.functions.invoke('r2-upload', { body: { action: 'delete', key: m[1] } }).catch(() => {}); else sb.storage.from('videos').remove([path]).catch(() => {}); };
+function putWithProgress(url, file, onProgress){
+  return new Promise((res, rej) => {
+    const x = new XMLHttpRequest(); x.open('PUT', url); x.setRequestHeader('Content-Type', file.type);
+    x.upload.onprogress = e => { if (e.lengthComputable) onProgress(e.loaded / e.total); };
+    x.onload = () => x.status >= 200 && x.status < 300 ? res() : rej(new Error('R2 upload failed: ' + x.status));
+    x.onerror = () => rej(new Error('R2 upload network error')); x.send(file);
+  });
+}
 const fanLen = s => s ? (s >= 60 ? Math.round(s / 60) + ' min' : Math.round(s) + ' s') : 'video';
 const allShows = () => SHOWS.concat(S.videos.filter(v => vidUrl(v)).map(v => ({
   id: v.id, key: v.id, by: v.user_id, pending: !v.approved, title: v.title,
@@ -427,7 +438,7 @@ async function removeVideo(id){
   const v = S.videos.find(x => x.id === id); if (!v) return;
   const { error } = await sb.from('videos').delete().eq('id', id);
   if (error) return fail(error);
-  sb.storage.from('videos').remove([v.path]).catch(() => {});
+  dropFile(v.path);
   await refresh('videos');
 }
 $('plist').addEventListener('click', async e => {
@@ -441,7 +452,8 @@ $('upForm').addEventListener('submit', async e => {
   if (!title) { $('vtitle').focus(); return say('Give your video a title.'); }
   if (!f) return say('Pick a video file.');
   if (!/^video\/(mp4|webm)$/.test(f.type)) return say('Use an MP4 or WebM video.');
-  if (f.size > 50 * 1024 * 1024) return say(`That file is ${(f.size / 1048576).toFixed(0)} MB. The limit is 50 MB, so shorten it or export it smaller.`);
+  const limit = useR2() ? 5 * 1024 ** 3 : 50 * 1024 ** 2, limitTxt = useR2() ? '5 GB' : '50 MB';
+  if (f.size > limit) return say(`That file is ${(f.size / 1048576).toFixed(0)} MB. The limit is ${limitTxt}, so shorten it or export it smaller.`);
   if (!$('vown').checked) return say('Tick the box to confirm it is your own work.');
   if (!sb) return say('The club isn’t connected yet.');
   if (needSignIn('share a video')) return;
@@ -449,11 +461,19 @@ $('upForm').addEventListener('submit', async e => {
   $('upBtn').disabled = true; say('Uploading… keep this page open.');
   try {
     const seconds = await vidLen(f), ext = f.type === 'video/webm' ? 'webm' : 'mp4';
-    const path = `${S.me}/${crypto.randomUUID()}.${ext}`;
-    const up = await sb.storage.from('videos').upload(path, f, { contentType: f.type, upsert: false });
-    if (up.error) throw up.error;
+    let path;
+    if (useR2()) {
+      const { data, error: fe } = await sb.functions.invoke('r2-upload', { body: { type: f.type, size: f.size } });
+      if (fe || !data?.url || !data?.key) throw fe || new Error('no upload link');
+      await putWithProgress(data.url, f, p => say(`Uploading… ${Math.round(p * 100)}% (keep this page open)`));
+      path = 'r2:' + data.key;
+    } else {
+      path = `${S.me}/${crypto.randomUUID()}.${ext}`;
+      const up = await sb.storage.from('videos').upload(path, f, { contentType: f.type, upsert: false });
+      if (up.error) throw up.error;
+    }
     const { error } = await sb.from('videos').insert({ title, descr: $('vdesc').value.trim().slice(0, 140) || null, path, seconds, user_id: S.me });
-    if (error) { sb.storage.from('videos').remove([path]).catch(() => {}); throw error; }
+    if (error) { dropFile(path); throw error; }
     $('vtitle').value = ''; $('vdesc').value = ''; $('vfile').value = ''; $('vown').checked = false;
     say('Sent! The owner takes a quick look, then everyone can watch it. You can already see it in the list.');
     await refresh('videos');
@@ -636,6 +656,7 @@ function drawOwner(){
   if (document.activeElement !== $('plink') && !$('plink').value) $('plink').value = S.payLink;
   if (document.activeElement !== $('slink') && !$('slink').value) $('slink').value = S.subLink;
   if (document.activeElement !== $('portlink') && !$('portlink').value) $('portlink').value = S.portalLink;
+  if (document.activeElement !== $('mbase') && !$('mbase').value) $('mbase').value = S.mediaBase;
   const pend = S.videos.filter(v => !v.approved);
   $('vreview').innerHTML = pend.length ? pend.map(v => `<div class="oitem"><div><b>${esc(v.title)}</b><div class="note">by ${esc(nameOf(v.user_id))}${v.descr ? ' · ' + esc(v.descr) : ''}</div></div><button class="btn sm ghost" type="button" data-watch="${esc(v.id)}">Watch</button><button class="btn sm sky" type="button" data-approve-v="${esc(v.id)}">Approve</button><button class="btn sm ghost" type="button" data-reject-v="${esc(v.id)}">Reject</button></div>`).join('') : '<p class="note">Nothing to review.</p>';
   $('reports').innerHTML = S.reports.length ? S.reports.map(r => `<div class="oitem"><div><b>${esc(r.reason)}</b><div class="note">${esc(r.what || r.target_type)}${r.note ? ' · “' + esc(r.note) + '”' : ''} · reported by ${esc(nameOf(r.user_id))}</div></div>${r.target_type !== 'profile' ? `<button class="btn sm" type="button" data-rmitem="${esc(r.id)}">Remove it</button>` : `<button class="btn sm ghost" type="button" data-prof="${esc(r.target_id)}">Open profile</button>`}<button class="btn sm ghost" type="button" data-dismiss-r="${esc(r.id)}">Dismiss</button></div>`).join('') : '<p class="note">No reports.</p>';
@@ -669,7 +690,7 @@ $('ownerBox').addEventListener('click', async e => {
 });
 $('linkForm').addEventListener('submit', async e => {
   e.preventDefault(); if (!S.owner) return;
-  const rows = [['pay_link', $('plink').value.trim()], ['sub_link', $('slink').value.trim()], ['portal_link', $('portlink').value.trim()]];
+  const rows = [['pay_link', $('plink').value.trim()], ['sub_link', $('slink').value.trim()], ['portal_link', $('portlink').value.trim()], ['media_base', $('mbase').value.trim()]];
   if (rows.some(([, v]) => v && !okHttps(v))) return setStatus('Links must start with https://');
   const { error } = await sb.from('settings').upsert(rows.map(([key, value]) => ({ key, value })));
   if (error) return fail(error);
@@ -712,7 +733,7 @@ const LOADERS = {
   rsvps: async () => { const { data } = await sb.from('rsvps').select('event_id,user_id').limit(5000); S.rsvps = data || []; },
   reports: async () => { if (!S.owner) { S.reports = []; return; } const { data } = await sb.from('reports').select('*').order('created_at', { ascending: false }).limit(300); S.reports = data || []; },
   claims: async () => { if (!S.me) { S.claims = []; return; } const { data } = await sb.from('claims').select('*').limit(500); S.claims = data || []; },
-  settings: async () => { const { data } = await sb.from('settings').select('key,value'); const g = k => (data || []).find(r => r.key === k)?.value || ''; S.payLink = g('pay_link'); S.subLink = g('sub_link'); S.portalLink = g('portal_link'); },
+  settings: async () => { const { data } = await sb.from('settings').select('key,value'); const g = k => (data || []).find(r => r.key === k)?.value || ''; S.payLink = g('pay_link'); S.subLink = g('sub_link'); S.portalLink = g('portal_link'); S.mediaBase = g('media_base'); $('upLimit').textContent = useR2() ? '5 GB' : '50 MB'; },
   subscriptions: async () => { const { data } = await sb.from('subscriptions').select('user_id,status,current_period_end').limit(5000); S.subs = {}; for (const r of data || []) S.subs[r.user_id] = r; }
 };
 function drawAll(){

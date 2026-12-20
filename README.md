@@ -55,3 +55,15 @@ The site adds `client_reference_id=<member id>` to the links, and the `stripe-we
 2. Supabase → Edge Functions → Secrets: `STRIPE_WEBHOOK_SECRET` (the endpoint's `whsec_…`) and
    `STRIPE_SECRET_KEY` (a restricted key with Subscriptions: Read).
 3. Optional: Stripe customer portal link → Owner → "Manage-subscription link", so subscribers can cancel themselves.
+
+## Big video uploads (Cloudflare R2)
+
+Member videos go to Cloudflare R2 (free up to 10 GB, no viewing fees, up to 5 GB per file) once it's set up;
+until then they go to Supabase Storage (50 MB per file).
+1. Cloudflare → R2 → create bucket (e.g. `kotatsu-videos`). Settings → Public access → allow the r2.dev URL.
+2. Bucket Settings → CORS policy:
+   `[{"AllowedOrigins":["https://kotatsuclub.top","https://www.kotatsuclub.top"],"AllowedMethods":["PUT","GET"],"AllowedHeaders":["content-type"],"MaxAgeSeconds":3600}]`
+3. R2 → Manage API tokens → Create token with Object Read & Write on that bucket.
+4. Supabase → Edge Functions → Secrets: `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`.
+5. Owner tab → "Video storage address": the bucket's public `https://pub-….r2.dev` URL.
+The `r2-upload` Edge Function only hands upload links to Creator subscribers and the owner.

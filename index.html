@@ -84,7 +84,7 @@
 </div>
 <form class="add upl" id="upForm" hidden>
 <p class="note" id="subMine"></p>
-<p class="note">Made something? Upload it, and once the owner has had a quick look everyone can watch it here. Only your own work: no clips from other studios. MP4 or WebM, up to 50 MB.</p>
+<p class="note">Made something? Upload it, and once the owner has had a quick look everyone can watch it here. Only your own work: no clips from other studios. MP4 or WebM, up to <span id="upLimit">50 MB</span>.</p>
 <div class="row">
 <label for="vtitle">Title<input id="vtitle" autocomplete="off" maxlength="80" placeholder="My first animation"></label>
 <label for="vdesc">Short description<input id="vdesc" autocomplete="off" maxlength="140" placeholder="What is it about?"></label>
@@ -201,6 +201,7 @@
 <form id="linkForm" style="display:flex;flex-direction:column;gap:10px">
 <label for="plink">€5 supporter pass link (Stripe Payment Link)<input id="plink" type="url" autocomplete="off" placeholder="https://buy.stripe.com/…"></label>
 <label for="slink">€2/month Creator subscription link (Stripe Payment Link)<input id="slink" type="url" autocomplete="off" placeholder="https://buy.stripe.com/…"></label>
+<label for="mbase">Video storage address (Cloudflare R2 public URL)<input id="mbase" type="url" autocomplete="off" placeholder="https://pub-….r2.dev"></label>
 <label for="portlink">Manage-subscription link (Stripe customer portal)<input id="portlink" type="url" autocomplete="off" placeholder="https://billing.stripe.com/p/login/…"></label>
 <button class="btn sm" type="submit">Save links</button>
 </form>
