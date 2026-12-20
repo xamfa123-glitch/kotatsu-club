@@ -6,5 +6,5 @@
 // NEVER put the secret / service_role key here.
 window.KC_CONFIG = {
   supabaseUrl: 'https://kqoqjdicdlgmeuwoczyv.supabase.co',
-  supabaseKey: ''
+  supabaseKey: 'sb_publishable_04JrCWJAxx2H8XMb_9QYHA_81Gb1ucl'
 };
