@@ -43,7 +43,7 @@ plain files (each under 30 MB). Member uploads go to the Supabase `videos` bucke
 ## Payments (Stripe)
 
 Two products, both as Stripe **Payment Links**:
-- **Supporter pass**: €5 one-time. Paste its link in Owner → "€5 supporter pass link".
+- **Supporter pass**: pay what you want, one-time. Paste its link in Owner → "€5 supporter pass link".
 - **Creator subscription**: €2/month (recurring). Paste its link in Owner → "Creator subscription link".
   Only Creator subscribers (and the owner) can upload videos.
 
