@@ -477,7 +477,7 @@ $('upForm').addEventListener('submit', async e => {
     $('vtitle').value = ''; $('vdesc').value = ''; $('vfile').value = ''; $('vown').checked = false;
     say('Sent! The owner takes a quick look, then everyone can watch it. You can already see it in the list.');
     await refresh('videos');
-  } catch (err) { say(/exceeded|too large|413/i.test(String(err?.message || err?.statusCode)) ? 'That file is too big for the club’s storage.' : 'The upload didn’t work. Try again.'); console.warn(err); }
+  } catch (err) { const m = String(err?.message || err?.statusCode || ''); say(/exceeded|too large|413/i.test(m) ? 'That file is too big for the club’s storage.' : /^R2 /.test(m) ? 'The upload didn’t work (' + m + '). Try again.' : 'The upload didn’t work. Try again.'); console.warn(err); }
   finally { $('upBtn').disabled = false; }
 });
 
