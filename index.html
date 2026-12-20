@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kotatsu Club · anime hangout</title>
+<meta name="description" content="Kotatsu Club is a cozy anime fan hangout. Chat about what you're watching, share your favourite anime on a shared shelf, watch original fan-made anime and join watch parties.">
+<meta property="og:title" content="Kotatsu Club · anime hangout">
+<meta property="og:description" content="Chat anime, share your favourites, watch fan-made anime together.">
+<meta property="og:image" content="video/poster.jpg">
+<meta name="theme-color" content="#12121C">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34'%3E%3Crect x='3' y='12' width='28' height='10' rx='3' fill='none' stroke='%23FF7A90' stroke-width='3'/%3E%3Cpath d='M7 22v8M27 22v8M10 12c0-5 14-5 14 0' fill='none' stroke='%23FF7A90' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><div class="wrap">
+<a class="logo" href="#watch"><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect x="3" y="12" width="28" height="10" rx="3" fill="none" stroke="#FF7A90" stroke-width="2.5"/><path d="M7 22v8M27 22v8M10 12c0-5 14-5 14 0" fill="none" stroke="#FF7A90" stroke-width="2.5" stroke-linecap="round"/></svg><span>Kotatsu Club</span></a>
+<nav class="tabbar" aria-label="Sections">
+<a href="#watch" data-tab="watch"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg><span>Watch</span></a>
+<a href="#chat" data-tab="chat"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>Chat</span><b class="badge" id="chatBadge" hidden></b></a>
+<a href="#shelf" data-tab="shelf"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4v16M10 4v16M15 5l4 15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg><span>Shelf</span></a>
+<a href="#me" data-tab="me"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Me</span></a>
+<a href="#owner" data-tab="owner" id="ownerTab" hidden><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>Owner</span></a>
+</nav>
+<div class="authbox"><div class="here" id="here" hidden></div><button class="btn" type="button" id="signInBtn">Sign in</button></div>
+</div></header>
+
+<div class="wrap">
+<p id="status" role="status"></p>
+<div class="card welcome" id="welcome" hidden>
+<div><h2 style="margin:0 0 4px">Welcome to the table!</h2><p class="note" style="margin:0">Three quick steps and you're part of the club.</p></div>
+<ol><li><a href="#me">Set your nickname and colour</a></li><li><a href="#chat">Say hi in #general</a> and tell us what you're watching</li><li><a href="#shelf">Add one anime</a> you love to the shelf</li></ol>
+<button class="btn ghost sm" type="button" id="welcomeX">Got it</button>
+</div>
+</div>
+
+<main>
+<!-- WATCH -->
+<section id="theater" class="wrap theater view" data-view="watch" aria-label="Watch">
+<h2>Watch</h2>
+<p class="note" style="margin:6px 0 0">Original anime made by the club. For everything else, the shelf links you to official streaming sites.</p>
+<div class="card party" id="party" hidden></div>
+<div class="thgrid">
+<div class="card screen">
+<div class="screenwrap"><video id="player" controls playsinline preload="metadata" poster="video/poster.jpg"></video><div id="floaty" aria-hidden="true"></div></div>
+<div class="nowp"><b id="nowTitle">Shadow Gate · Episode 1</b><span class="note" id="nowSub"></span></div>
+<div class="social">
+<div class="reacts" id="reacts"><button class="like" type="button" id="vlike" aria-pressed="false">♥ 0</button><span class="note" style="margin-left:6px">React live:</span></div>
+<ul id="vcom" aria-label="Comments"></ul>
+<form class="vcform" id="vcForm"><label class="sr" for="vcText">Comment</label><input id="vcText" autocomplete="off" maxlength="300" placeholder="Say something about this video"><button class="btn sm" type="submit">Comment</button></form>
+</div>
+</div>
+<ul class="plist" id="plist"></ul>
+</div>
+<details class="card more" id="upMore"><summary>＋ Share your own anime</summary>
+<form class="add upl" id="upForm">
+<p class="note">Made something? Upload it, and once the owner has had a quick look everyone can watch it here. Only your own work: no clips from other studios. MP4 or WebM, up to 50 MB.</p>
+<div class="row">
+<label for="vtitle">Title<input id="vtitle" autocomplete="off" maxlength="80" placeholder="My first animation"></label>
+<label for="vdesc">Short description<input id="vdesc" autocomplete="off" maxlength="140" placeholder="What is it about?"></label>
+</div>
+<label for="vfile">Video file<input id="vfile" type="file" accept="video/mp4,video/webm" style="padding-top:10px"></label>
+<label class="chk" for="vown"><input id="vown" type="checkbox">I made this myself and I'm allowed to share it</label>
+<button class="btn" type="submit" id="upBtn">Upload and share</button>
+<span id="upState" role="status"></span>
+</form></details>
+</section>
+
+<!-- CHAT -->
+<div class="wrap view" data-view="chat" hidden><section id="talk" class="card" aria-label="Chat">
+<div class="bar"><h2>Chat</h2><div class="tabs" role="tablist" aria-label="Rooms" id="tabs"></div></div>
+<p class="topic" id="topic"></p>
+<ul id="msgs" aria-live="polite"><li class="empty">Loading the chat…</li></ul>
+<form class="send" id="sendForm">
+<label class="sr" for="msg">Message</label>
+<input id="msg" autocomplete="off" maxlength="1000" placeholder="Message #general">
+<label class="sendopts" for="spoil"><input id="spoil" type="checkbox">Spoiler</label>
+<button class="btn" type="submit">Send</button>
+</form>
+</section></div>
+
+<!-- SHELF -->
+<div class="wrap view" data-view="shelf" hidden><section id="shelf" aria-label="Anime shelf">
+<div class="card shelfbox">
+<div class="bar"><h2>Shelf <span class="note" style="font-family:Inter,sans-serif;font-size:15px">(<span id="nAnime">0</span>)</span></h2><button class="btn sm ghost" type="button" id="pickBtn">Pick for me</button></div>
+<div class="shelftools"><label class="sr" for="sq">Search the shelf</label><input id="sq" type="search" placeholder="Search the shelf" autocomplete="off">
+<label class="sr" for="sg">Genre</label><select id="sg"><option value="">All genres</option><option>Action</option><option>Fantasy</option><option>Romance</option><option>Slice of life</option><option>Sci-fi</option><option>Comedy</option><option>Horror</option><option>Sports</option><option>Mystery</option></select>
+<label class="sr" for="ss">Sort</label><select id="ss"><option value="liked">Most liked</option><option value="new">Newest</option><option value="score">Best rated</option></select></div>
+<ul id="list"><li class="empty">Loading the shelf…</li></ul>
+</div>
+<details class="card more" id="addMore"><summary>＋ Add an anime</summary>
+<form class="add" id="addForm">
+<label for="atitle">Title<input id="atitle" autocomplete="off" maxlength="120" placeholder="e.g. Mob Psycho 100"></label>
+<div class="two">
+<label for="agenre">Genre<select id="agenre"><option>Action</option><option>Fantasy</option><option>Romance</option><option>Slice of life</option><option>Sci-fi</option><option>Comedy</option><option>Horror</option><option>Sports</option><option>Mystery</option></select></label>
+<label for="astatus">I am<select id="astatus"><option>Watching</option><option>Finished</option><option>Want to watch</option></select></label>
+</div>
+<label for="awhy">Why watch it? (optional)<input id="awhy" autocomplete="off" maxlength="140" placeholder="One line that would sell it to a friend"></label>
+<button class="btn sky" type="submit">Add to the shelf</button>
+<p class="note">Posters, scores and episode counts come from <a href="https://anilist.co" target="_blank" rel="noopener">AniList</a>.</p>
+</form></details>
+</section></div>
+
+<!-- ME -->
+<div class="view" data-view="me" hidden>
+<section id="members" class="wrap mem" aria-label="Me and members">
+<h2>Me</h2>
+<p class="note">Make the club yours: pick a nickname, a colour and show what you love.</p>
+<div class="memgrid">
+<form class="card add" id="profForm">
+<h2>My profile</h2>
+<label for="pnick">Nickname<input id="pnick" autocomplete="off" maxlength="30" placeholder="What should we call you?"></label>
+<fieldset><legend>Colour</legend><div class="sw" id="pcolors"></div></fieldset>
+<label for="pfav">Favourite anime<input id="pfav" autocomplete="off" maxlength="80" placeholder="e.g. Cowboy Bebop"></label>
+<label for="pwatch">Watching right now<input id="pwatch" autocomplete="off" maxlength="80" placeholder="e.g. Spy x Family"></label>
+<label for="pgenre">Favourite genre<select id="pgenre"><option value="">Pick one</option><option>Action</option><option>Fantasy</option><option>Romance</option><option>Slice of life</option><option>Sci-fi</option><option>Comedy</option><option>Horror</option><option>Sports</option><option>Mystery</option></select></label>
+<label for="pbio">About me<textarea id="pbio" maxlength="200" placeholder="A line or two about you and your anime taste"></textarea></label>
+<button class="btn" type="submit">Save profile</button>
+<span id="profSaved" role="status"></span>
+<button class="btn ghost sm" type="button" id="signOutBtn" hidden>Sign out</button>
+</form>
+<ul id="memlist"><li class="empty">Loading members…</li></ul>
+</div>
+</section>
+
+<section id="support" class="wrap sup" aria-label="Support the club">
+<h2>Support the club</h2>
+<p class="note" style="margin:6px 0 18px">Keep the kotatsu warm. A one-time supporter pass helps pay for the club and gets you a few extras.</p>
+<div class="supgrid">
+<div class="card offer">
+<div class="buy">
+<div class="price">€5</div>
+<div class="note">one time, not a subscription</div>
+<a class="btn gold" id="buyBtn" href="#me" aria-disabled="true">Payments open soon</a>
+<p class="note" id="buyNote">The owner hasn't added a payment link yet.</p>
+</div>
+<ul>
+<li><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#FFD66B" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span><b style="color:var(--ink)">Supporter badge</b> next to your name in chat and on your profile</span></li>
+<li><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#FFD66B" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span><b style="color:var(--ink)">Four extra profile colours:</b> Gold, Rose, Mint and Ice</span></li>
+<li><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#FFD66B" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span><b style="color:var(--ink)">A spot on the supporters wall</b></span></li>
+<li><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#FFD66B" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span><b style="color:var(--ink)">Pin your favourite anime</b> to the top of your profile card</span></li>
+</ul>
+</div>
+<div class="side">
+<form class="card add" id="claimForm">
+<h2>Already paid?</h2>
+<p class="note" id="claimState">Tell the owner who you are so they can switch on your perks.</p>
+<label for="cref">Name on your payment<input id="cref" autocomplete="off" maxlength="80" placeholder="The name you paid with"></label>
+<button class="btn gold" type="submit">Send to the owner</button>
+</form>
+<div class="card add" id="wall"><h2>Supporters wall</h2><ul id="wallList" style="list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px"><li class="note">No supporters yet.</li></ul></div>
+</div>
+</div>
+</section>
+
+<section id="rules" class="rules"><div class="wrap">
+<h2>House rules</h2>
+<div class="rule"><b>Tag your spoilers</b>Tick "Spoiler" when you talk plot, so nobody gets ambushed. Big spoilers go in #spoilers.</div>
+<div class="rule"><b>Every taste is welcome</b>Shōnen, shōjo, isekai or slow slice of life. No gatekeeping at this table.</div>
+<div class="rule"><b>Recommend with a reason</b>When you add a show, say why it got you. That is how the shelf stays good.</div>
+</div></section>
+</div>
+
+<!-- OWNER -->
+<div class="wrap view" data-view="owner" hidden>
+<div class="card add" id="ownerBox" style="max-width:760px">
+<h2>Owner tools</h2>
+<form id="linkForm" style="display:flex;flex-direction:column;gap:10px">
+<label for="plink">Payment link (Stripe Payment Link)<input id="plink" type="url" autocomplete="off" placeholder="https://buy.stripe.com/…"></label>
+<button class="btn sm" type="submit">Save link</button>
+</form>
+<h3 style="margin:8px 0 0;font-size:16px">Videos to review</h3>
+<p class="note">New member videos stay hidden until you approve them.</p>
+<div class="olist" id="vreview"><p class="note">Nothing to review.</p></div>
+<h3 style="margin:8px 0 0;font-size:16px">Reported</h3>
+<div class="olist" id="reports"><p class="note">No reports.</p></div>
+<h3 style="margin:8px 0 0;font-size:16px">Plan a watch party</h3>
+<form id="evForm" style="display:flex;flex-direction:column;gap:10px">
+<label for="evTitle">Title<input id="evTitle" maxlength="80" autocomplete="off" placeholder="Friday watch party"></label>
+<label for="evShow">What to watch<select id="evShow"></select></label>
+<label for="evWhen">Starts<input id="evWhen" type="datetime-local"></label>
+<button class="btn sm sky" type="submit">Schedule it</button>
+</form>
+<h3 style="margin:8px 0 0;font-size:16px">Supporters waiting for approval</h3>
+<p class="note">Check each name against your Stripe payments before approving.</p>
+<div class="olist" id="claimList"><p class="note">Nobody is waiting.</p></div>
+</div>
+</div>
+</main>
+
+<footer>Kotatsu Club · anime data from <a href="https://anilist.co" target="_blank" rel="noopener">AniList</a> · <a href="#me">House rules</a></footer>
+
+<dialog id="authDlg" aria-label="Sign in"><form id="authForm">
+<h2>Join the table</h2>
+<div class="tabs2"><button type="button" id="modeIn" aria-pressed="true">Sign in</button><button type="button" id="modeUp" aria-pressed="false">Create account</button></div>
+<label for="aNick" id="aNickL" hidden>Nickname<input id="aNick" maxlength="30" autocomplete="nickname"></label>
+<label for="aEmail">Email<input id="aEmail" type="email" autocomplete="email" required></label>
+<label for="aPass">Password<input id="aPass" type="password" minlength="8" autocomplete="current-password" required></label>
+<p class="err" id="aErr" role="alert"></p>
+<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" type="submit" id="aGo">Sign in</button><button class="btn ghost" type="button" id="aCancel">Cancel</button></div>
+<button class="rep" type="button" id="aForgot" style="align-self:flex-start">Forgot password?</button>
+</form></dialog>
+
+<dialog id="rdlg" aria-label="Report"><form id="rForm" class="add" style="padding:24px">
+<h2>Report this</h2><p class="note" id="rWhat"></p>
+<label for="rReason">Reason<select id="rReason"><option>Spam</option><option>Rude or harassment</option><option>Untagged spoiler</option><option>Not their own work</option><option>Something else</option></select></label>
+<label for="rNote">Note for the owner (optional)<input id="rNote" maxlength="200" autocomplete="off"></label>
+<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" type="submit">Send report</button><button class="btn ghost" type="button" id="rCancel">Cancel</button></div>
+</form></dialog>
+
+<dialog id="pdlg" aria-label="Member profile"><div id="pbody"></div><button class="x" type="button" id="pclose" aria-label="Close">×</button></dialog>
+
+<script src="config.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
