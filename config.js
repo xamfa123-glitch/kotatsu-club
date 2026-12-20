@@ -5,6 +5,6 @@
 //   supabaseKey  = the publishable key (sb_publishable_...) or, on older projects, the anon public key.
 // NEVER put the secret / service_role key here.
 window.KC_CONFIG = {
-  supabaseUrl: '',
+  supabaseUrl: 'https://kqoqjdicdlgmeuwoczyv.supabase.co',
   supabaseKey: ''
 };
