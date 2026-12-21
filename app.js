@@ -1259,7 +1259,21 @@ $('artdlg').addEventListener('click', async e => {
 });
 
 // ---------- start ----------
-drawColors(); drawTabs(); drawPlaylist(); route(); loadGallery('ANIME');
+// Background: a faded wall of trending anime and manga covers (official art from AniList)
+async function drawBgArt(){
+  const q = 'query($t:MediaType){Page(perPage:40){media(type:$t,sort:TRENDING_DESC,isAdult:false){coverImage{medium large}}}}';
+  const [an, mg] = await Promise.all([al(q, { t: 'ANIME' }), al(q, { t: 'MANGA' })]);
+  const pick = d => (d?.Page?.media || []).map(m => m.coverImage?.large || m.coverImage?.medium).filter(coverOk);
+  const A = pick(an), M = pick(mg), mix = [];
+  for (let i = 0; i < Math.max(A.length, M.length); i++) { if (A[i]) mix.push(A[i]); if (M[i]) mix.push(M[i]); }
+  if (!mix.length) return;
+  const n = innerWidth < 700 ? 36 : 72, tiles = [];
+  for (let i = 0; i < n; i++) tiles.push(mix[i % mix.length]);
+  const box = $('bgart');
+  box.innerHTML = tiles.map(u => `<img src="${esc(u)}" alt="" decoding="async">`).join('');
+  setTimeout(() => box.classList.add('on'), 200);
+}
+drawColors(); drawTabs(); drawPlaylist(); route(); loadGallery('ANIME'); drawBgArt();
 const cfg = window.KC_CONFIG || {};
 if (!okHttps(cfg.supabaseUrl) || !cfg.supabaseKey) {
   setStatus('The club’s chat and shelf aren’t switched on yet, but you can already watch.');
