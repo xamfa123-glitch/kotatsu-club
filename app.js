@@ -1199,6 +1199,39 @@ async function onSession(session){
   await loadAll(); startLobby();
 }
 
+// ---------- Free to start: official free manga chapters and anime episodes ----------
+// Links come from AniList's list of official sites for each title. Nothing here is hosted by the club.
+const FREE = {}; let freeType = 'MANGA', freeMore = false;
+const FREE_SITES = { MANGA: ['MANGA Plus', 'WEBTOON', 'K MANGA'], ANIME: ['YouTube', 'Tubi TV'] };
+const FREE_NOTE = {
+  MANGA: 'Read for free on official apps and sites. MANGA Plus (by Shueisha) has the first and newest chapters free worldwide. WEBTOON and K MANGA have free chapters too.',
+  ANIME: 'Official free episodes from the studios’ own YouTube channels and Tubi. Some only play in certain countries. If one is blocked where you live, try the Crunchyroll or JustWatch links in the show’s details.'
+};
+async function loadFree(type){
+  if (type !== freeType) freeMore = false; freeType = type;
+  for (const b of $('ftabs').querySelectorAll('[data-f]')) b.setAttribute('aria-selected', b.dataset.f === type);
+  $('fnote').textContent = FREE_NOTE[type];
+  if (!FREE[type]) {
+    $('fgrid').innerHTML = `<li class="empty">Finding free ${type === 'MANGA' ? 'reads' : 'episodes'}…</li>`;
+    const q = 'query($t:MediaType,$p:Int){Page(page:$p,perPage:50){media(type:$t,sort:POPULARITY_DESC,isAdult:false){id title{english romaji} coverImage{large} externalLinks{site url}}}}';
+    const pages = await Promise.all([1, 2, 3].map(p => al(q, { t: type, p })));
+    const out = [], seen = new Set();
+    for (const d of pages) for (const m of d?.Page?.media || []) {
+      const name = m.title?.english || m.title?.romaji; if (!name || seen.has(m.id)) continue;
+      const link = FREE_SITES[type].map(site => (m.externalLinks || []).find(l => l.site === site && okHttps(l.url))).find(Boolean);
+      if (!link || !coverOk(m.coverImage?.large)) continue;
+      seen.add(m.id); out.push({ name, cover: m.coverImage.large, site: link.site === 'Tubi TV' ? 'Tubi' : link.site, url: link.url });
+    }
+    FREE[type] = out.length ? out.slice(0, 40) : null;
+  }
+  const list = FREE[type];
+  if (!list) { $('fgrid').innerHTML = '<li class="empty">Couldn’t load the list right now. Try again later.</li>'; FREE[type] = undefined; return; }
+  const shown = freeMore ? list : list.slice(0, innerWidth < 700 ? 9 : 12);
+  $('fgrid').innerHTML = shown.map(x => `<li><a href="${esc(x.url)}" target="_blank" rel="noopener"><img src="${esc(x.cover)}" alt="${esc(x.name)} cover" loading="lazy"><b>${esc(x.name)}</b><span class="fsite">Free on ${esc(x.site)} ↗</span></a></li>`).join('') + (shown.length < list.length ? `<li class="fmore"><button class="btn ghost" type="button" id="fMore">Show ${list.length - shown.length} more</button></li>` : '');
+}
+$('ftabs').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (b) loadFree(b.dataset.f); });
+$('fgrid').addEventListener('click', e => { if (e.target.id === 'fMore') { freeMore = true; loadFree(freeType); } });
+
 // ---------- art gallery (AniList trending, official cover art) ----------
 const GAL = {};
 const imgOk = coverOk;
@@ -1210,7 +1243,7 @@ async function loadGallery(type){
   for (const b of $('gtabs').querySelectorAll('[data-g]')) b.setAttribute('aria-selected', b.dataset.g === type);
   if (!GAL[type]) {
     $('ggrid').innerHTML = '<li class="empty">Loading artwork…</li>';
-    const query = 'query($t:MediaType){Page(perPage:30){media(type:$t,sort:TRENDING_DESC,isAdult:false){id title{english romaji native} coverImage{extraLarge large color} bannerImage description(asHtml:false) genres averageScore episodes chapters seasonYear startDate{year} format}}}';
+    const query = 'query($t:MediaType){Page(perPage:30){media(type:$t,sort:TRENDING_DESC,isAdult:false){id title{english romaji native} coverImage{extraLarge large color} bannerImage description(asHtml:false) genres averageScore episodes chapters seasonYear startDate{year} format externalLinks{site url type}}}}';
     try {
       const d = await al(query, { t: type });
       GAL[type] = d ? (d.Page?.media || []).filter(m => Number.isInteger(m.id)) : null;
@@ -1223,6 +1256,12 @@ async function loadGallery(type){
   else hero.hidden = true;
   $('ggrid').innerHTML = list.map((m, i) => { const src = m.coverImage?.extraLarge || m.coverImage?.large; return imgOk(src) ? `<li><button class="gart" type="button" data-art="${i}"><img src="${esc(src)}" alt="${esc(gName(m))} cover art" loading="lazy"><b>${esc(gName(m))}</b></button></li>` : ''; }).join('');
 }
+const FREE_ALL = ['MANGA Plus', 'WEBTOON', 'K MANGA', 'YouTube', 'Tubi TV'];
+function officialLinks(m){
+  const ls = (m.externalLinks || []).filter(l => l.type === 'STREAMING' && okHttps(l.url)).slice(0, 8);
+  if (!ls.length) return '';
+  return `<span class="ww"><b>Official:</b>${ls.map(l => `<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.site)}${FREE_ALL.includes(l.site) ? ' (free)' : ''}</a>`).join('')}</span>`;
+}
 function openArt(i){
   const m = GAL[galType]?.[i]; if (!m) return;
   S.artOpen = i;
@@ -1231,7 +1270,7 @@ function openArt(i){
   const bits = [m.format ? m.format.replace(/_/g, ' ').toLowerCase().replace(/^\w/, c => c.toUpperCase()) : '', year, anime ? (m.episodes ? m.episodes + ' episodes' : '') : (m.chapters ? m.chapters + ' chapters' : ''), Number.isInteger(m.averageScore) ? `★ ${(m.averageScore / 10).toFixed(1)}` : ''].filter(Boolean);
   const inLib = anime && S.anime.find(a => a.anilist_id === m.id || a.title.toLowerCase() === name.toLowerCase());
   const desc = plain(m.description);
-  $('artbody').innerHTML = `${imgOk(m.bannerImage) ? `<div class="artban" style="background-image:url('${esc(m.bannerImage)}')"></div>` : ''}<div class="artmain"><img class="artcover" src="${esc(src)}" alt="${esc(name)} cover art"><div class="info"><h3>${esc(name)}</h3>${m.title?.native ? `<span class="note">${esc(m.title.native)}</span>` : ''}<span class="ani">${esc(bits.join(' · '))}</span>${(m.genres || []).length ? `<span class="genres">${m.genres.slice(0, 5).map(g => `<span>${esc(g)}</span>`).join('')}</span>` : ''}<div class="acts">${anime ? (inLib ? `<button class="btn sm ghost" type="button" data-openlib="${esc(inLib.id)}">In the library ✓</button>` : `<button class="btn sm sky" type="button" data-artadd="${i}">＋ Add to library</button>`) : ''}<a class="btn sm ghost" href="https://anilist.co/${anime ? 'anime' : 'manga'}/${m.id}" target="_blank" rel="noopener">More on AniList ↗</a></div>${anime ? `${watchLinks(t)}${epBlock(m.id, name)}` : ''}</div></div>${desc ? `<p class="artdesc">${esc(desc.length > 900 ? desc.slice(0, 880).replace(/\s+\S*$/, '') + '…' : desc)}</p>` : ''}`;
+  $('artbody').innerHTML = `${imgOk(m.bannerImage) ? `<div class="artban" style="background-image:url('${esc(m.bannerImage)}')"></div>` : ''}<div class="artmain"><img class="artcover" src="${esc(src)}" alt="${esc(name)} cover art"><div class="info"><h3>${esc(name)}</h3>${m.title?.native ? `<span class="note">${esc(m.title.native)}</span>` : ''}<span class="ani">${esc(bits.join(' · '))}</span>${(m.genres || []).length ? `<span class="genres">${m.genres.slice(0, 5).map(g => `<span>${esc(g)}</span>`).join('')}</span>` : ''}<div class="acts">${anime ? (inLib ? `<button class="btn sm ghost" type="button" data-openlib="${esc(inLib.id)}">In the library ✓</button>` : `<button class="btn sm sky" type="button" data-artadd="${i}">＋ Add to library</button>`) : ''}<a class="btn sm ghost" href="https://anilist.co/${anime ? 'anime' : 'manga'}/${m.id}" target="_blank" rel="noopener">More on AniList ↗</a></div>${officialLinks(m)}${anime ? `${watchLinks(t)}${epBlock(m.id, name)}` : ''}</div></div>${desc ? `<p class="artdesc">${esc(desc.length > 900 ? desc.slice(0, 880).replace(/\s+\S*$/, '') + '…' : desc)}</p>` : ''}`;
   try { $('artdlg').showModal(); } catch { $('artdlg').setAttribute('open', ''); }
   $('artdlg').scrollTop = 0;
 }
@@ -1273,7 +1312,7 @@ async function drawBgArt(){
   box.innerHTML = tiles.map(u => `<img src="${esc(u)}" alt="" decoding="async">`).join('');
   setTimeout(() => box.classList.add('on'), 200);
 }
-drawColors(); drawTabs(); drawPlaylist(); route(); loadGallery('ANIME'); drawBgArt();
+drawColors(); drawTabs(); drawPlaylist(); route(); loadGallery('ANIME'); loadFree('MANGA'); drawBgArt();
 const cfg = window.KC_CONFIG || {};
 if (!okHttps(cfg.supabaseUrl) || !cfg.supabaseKey) {
   setStatus('The club’s chat and shelf aren’t switched on yet, but you can already watch.');

@@ -428,3 +428,5 @@ body::before{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;ba
 @keyframes bgdrift{from{translate:0 0}to{translate:0 -260px}}
 @media(max-width:700px){#bgart{grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px}#bgart.on{opacity:.18}}
 @media(prefers-reduced-motion:reduce){#bgart{animation:none}}
+.fgrid .fsite{display:block;margin-top:2px;font-size:12px;font-weight:700;color:#9BE38F}
+.fgrid .fmore{grid-column:1/-1;display:flex;justify-content:center}
