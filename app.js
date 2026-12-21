@@ -8,12 +8,36 @@ const okHttps = s => /^https:\/\/[^\s"'<>]+$/.test(String(s || ''));
 const keyOk = k => /^[A-Za-z0-9-]{1,40}$/.test(String(k));
 const ms = t => new Date(t).getTime();
 
+// AniList: straight from the browser, or through the club's own relay when that is blocked
+let alDirectBad = false;
+async function al(query, variables = {}){
+  const opts = { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ query, variables }) };
+  if (!alDirectBad) {
+    try { const r = await fetch('https://graphql.anilist.co', opts); if (r.ok) { const j = await r.json(); if (j?.data) return j.data; } else if (r.status !== 404) alDirectBad = true; } catch { alDirectBad = true; }
+  }
+  const base = window.KC_CONFIG?.supabaseUrl;
+  if (!/^https:\/\//.test(base || '')) return null;
+  try { const r = await fetch(base + '/functions/v1/anilist', opts); if (r.ok) return (await r.json())?.data || null; } catch {}
+  return null;
+}
+// Cover pictures: if AniList's picture server is blocked, try an image relay, then show a coloured tile
+document.addEventListener('error', e => {
+  const im = e.target; if (!(im instanceof HTMLImageElement)) return;
+  const src = im.getAttribute('src') || '';
+  if (!im.dataset.retry && /^https:\/\/s4\.anilist\.co\//.test(src)) { im.dataset.retry = '1'; im.src = 'https://wsrv.nl/?url=' + encodeURIComponent(src); return; }
+  if (im.dataset.retry !== '2') { im.dataset.retry = '2'; im.removeAttribute('src'); im.classList.add('noimg'); }
+}, true);
+
 const ROOMS = [
   { id: 'general', name: 'general', topic: 'Hang out, say hi, plan watch parties.' },
   { id: 'seasonal', name: 'this-season', topic: 'Weekly episodes as they air. Keep spoilers to the newest episode.' },
   { id: 'recs', name: 'recommendations', topic: 'Ask for a show, give a show. Tell people why.' },
-  { id: 'spoilers', name: 'spoilers', topic: 'Anything goes here. Name the show and episode first.' }
+  { id: 'spoilers', name: 'spoilers', topic: 'Anything goes here. Name the show and episode first.' },
+  { id: 'members', name: 'members', topic: 'For club members. Thanks for keeping the kotatsu warm!' }
 ];
+// A conversation starter for #general, a new one every day
+const QOTD = ['What was the first anime you ever loved?', 'Which opening song lives in your head rent free?', 'Sub or dub, and why?', 'Which anime would you show someone who has never watched one?', 'Best anime food you wish you could eat?', 'Which side character deserves their own show?', 'What are you watching this week?', 'Which anime made you cry the most?', 'Best fight scene you have ever seen?', 'Which anime world would you live in?', 'Underrated show everyone should try?', 'What is your comfort rewatch?', 'Manga first or anime first?', 'Which villain was actually right?', 'Best anime of this season so far?', 'Which ending hurt the most?', 'Pick a show for the next Friday party and sell it in one line.', 'What genre do you never watch, and should we change your mind?', 'Which anime has the best soundtrack?', 'Your top three of all time, go!', 'Which studio never misses for you?', 'What anime got you through a hard time?', 'Short series or long series?', 'Which isekai is actually worth it?', 'Best movie-length anime?', 'Which character would be your best friend?', 'What show did you drop and then come back to?', 'Which anime has the coziest vibe?'];
+const qotd = () => QOTD[Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5) % QOTD.length];
 const PAL = ['#FF7A90', '#7CC7FF', '#FFC56B', '#9BE38F', '#C9A3FF'], PALN = ['Sakura', 'Sky', 'Sunset', 'Matcha', 'Lavender'];
 const PAL2 = ['#F5C542', '#FF9EC7', '#6EE7C8', '#B9E6FF'], PAL2N = ['Gold', 'Rose', 'Mint', 'Ice'];
 const REACTS = ['😂', '😭', '🔥', '😱', '❤️'];
@@ -40,9 +64,11 @@ const prof = id => S.profiles[id] || {};
 const isSup = id => !!S.roles[id]?.supporter;
 const isCreator = id => { const r = S.subs[id]; return !!r && ['active', 'trialing', 'past_due'].includes(r.status) && (!r.current_period_end || ms(r.current_period_end) > Date.now() - 3 * 864e5); };
 const canUpload = () => !!S.me && (S.owner || isCreator(S.me));
-const CCHIP = '<span class="chip creator">Creator</span>';
+const isMem = id => !!id && (!!S.roles[id]?.admin || isCreator(id)); // members' room, double vote, perks
+const perks = id => isSup(id) || isMem(id);
+const CCHIP = '<span class="chip creator">Member</span>';
 const nameOf = id => prof(id).nick || (id === S.me ? 'You' : 'Fan');
-const colOf = id => { const c = prof(id).color; return (PAL.includes(c) || (isSup(id) && PAL2.includes(c))) ? c : col(id); };
+const colOf = id => { const c = prof(id).color; return (PAL.includes(c) || (perks(id) && PAL2.includes(c))) ? c : col(id); };
 const setStatus = t => { $('status').textContent = t || ''; };
 const fmtTime = t => { const d = new Date(t), today = new Date().toDateString() === d.toDateString(); return (today ? '' : d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ' ') + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); };
 const needSignIn = what => { if (S.me) return false; setStatus(`Sign in to ${what}.`); openAuth('in'); return true; };
@@ -58,8 +84,8 @@ function fail(err){
 }
 
 // ---------- views / routing ----------
-const VIEWS = ['watch', 'chat', 'shelf', 'club', 'me', 'owner'];
-const ALIAS = { theater: 'watch', talk: 'chat', members: 'me', support: 'me', rules: 'me', top: 'watch' };
+const VIEWS = ['watch', 'chat', 'shelf', 'club', 'membership', 'me', 'owner'];
+const ALIAS = { theater: 'watch', talk: 'chat', members: 'me', support: 'membership', join: 'membership', rules: 'me', top: 'watch' };
 function showView(v){
   if (!VIEWS.includes(v) || (v === 'owner' && !S.owner)) v = 'watch';
   curView = v;
@@ -92,14 +118,16 @@ function markSeen(){
 function drawTabs(){
   const tot = ROOMS.reduce((n, r) => n + (curView === 'chat' && r.id === S.room ? 0 : unread(r.id)), 0);
   $('chatBadge').hidden = !tot; $('chatBadge').textContent = tot > 99 ? '99+' : tot;
-  $('tabs').innerHTML = ROOMS.map(r => { const u = r.id === S.room ? 0 : unread(r.id); return `<button type="button" role="tab" data-room="${r.id}" aria-selected="${r.id === S.room}"># ${r.name}${u ? `<span class="unread" aria-label="${u} new">${u > 99 ? '99+' : u}</span>` : ''}${S.roomCount[r.id] ? ` · ${S.roomCount[r.id]}` : ''}</button>`; }).join('');
+  $('tabs').innerHTML = ROOMS.map(r => { const u = r.id === S.room ? 0 : unread(r.id); return `<button type="button" role="tab" data-room="${r.id}" aria-selected="${r.id === S.room}">${r.id === 'members' ? '★' : '#'} ${r.name}${u ? `<span class="unread" aria-label="${u} new">${u > 99 ? '99+' : u}</span>` : ''}${S.roomCount[r.id] ? ` · ${S.roomCount[r.id]}` : ''}</button>`; }).join('');
   const r = ROOMS.find(x => x.id === S.room);
-  $('topic').textContent = r.topic;
-  $('msg').placeholder = S.me ? 'Message #' + r.name : 'Sign in to chat';
+  $('topic').innerHTML = esc(r.topic) + (r.id === 'general' ? `<span class="qotd"><b>Question of the day:</b> ${esc(qotd())} <button class="rep" type="button" id="qAns">Answer it</button></span>` : '');
+  const locked = r.id === 'members' && !isMem(S.me);
+  $('msg').placeholder = !S.me ? 'Sign in to chat' : locked ? 'Only members can post here' : 'Message #' + r.name;
 }
 function drawMsgs(){
   const box = $('msgs'), list = S.msgs[S.room];
   const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
+  if (S.room === 'members' && !isMem(S.me)) { box.innerHTML = '<li class="empty lockroom"><b>★ #members is for club members</b><span>Members get this room, a badge, extra colours and a double vote on the Friday show, for €2/month.</span><a class="btn sm" href="#membership">See membership</a></li>'; return; }
   if (!list) { box.innerHTML = `<li class="empty">${sb ? 'Loading the chat…' : 'The chat isn’t connected yet.'}</li>`; return; }
   markSeen();
   if (!list.length) { box.innerHTML = '<li class="empty">No messages yet. Say hi and start the conversation.</li>'; return; }
@@ -143,6 +171,7 @@ $('sendForm').addEventListener('submit', async e => {
   const text = $('msg').value.trim(); if (!text) return;
   if (!sb) return setStatus('The chat isn’t connected yet.');
   if (needSignIn('chat')) return;
+  if (S.room === 'members' && !isMem(S.me)) return setStatus('Only members can post in #members.');
   if (text === S.lastText && Date.now() - (S.lastSent || 0) < 30000) return setStatus('You just sent that.');
   const spoiler = $('spoil').checked;
   $('msg').value = ''; $('spoil').checked = false; drawMsgs.stick = true;
@@ -150,6 +179,7 @@ $('sendForm').addEventListener('submit', async e => {
   try { await post(S.room, text, extra); S.lastText = text; S.lastSent = Date.now(); S.replyTo = null; drawReplyBar(); setStatus(''); }
   catch (err) { $('msg').value = text; fail(err); }
 });
+$('topic').addEventListener('click', e => { if (e.target.id !== 'qAns') return; if (needSignIn('answer')) return; $('msg').placeholder = 'Your answer to today’s question'; $('msg').focus(); });
 $('msgs').addEventListener('click', async e => {
   const b = e.target.closest('[data-del]'); if (!b || !sb) return;
   const { error } = await sb.from('messages').delete().eq('id', +b.dataset.del);
@@ -228,9 +258,7 @@ const toEntry = m => ({
 async function anilistSearch(q, n = 12){
   const query = 'query($q:String,$n:Int){Page(perPage:$n){media(search:$q,type:ANIME,isAdult:false,sort:SEARCH_MATCH){id title{english romaji} coverImage{extraLarge large} averageScore episodes seasonYear genres}}}';
   try {
-    const r = await fetch('https://graphql.anilist.co', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ query, variables: { q, n } }) });
-    if (!r.ok) return [];
-    return ((await r.json())?.data?.Page?.media || []).map(toEntry).filter(x => x.title);
+    return ((await al(query, { q, n }))?.Page?.media || []).map(toEntry).filter(x => x.title);
   } catch { return []; }
 }
 let searchT = null, results = [], chosen = null;
@@ -291,7 +319,7 @@ function card(id){
   const r = S.roles[id] || {};
   const adminBtns = S.owner && id !== S.me ? `<p style="margin:12px 0 0"><button class="btn sm ghost" type="button" data-ban="${esc(id)}" data-on="${r.banned ? 0 : 1}">${r.banned ? 'Unban' : 'Ban from posting'}</button></p>` : '';
   const rep = S.me && id !== S.me ? `<button class="rep" type="button" data-report="profile:${esc(id)}" data-what="${esc('Profile: ' + n)}">Report</button>` : '';
-  return `<div class="pcard"><div class="ban" style="background:${c}"></div><div class="in"><div class="av" aria-hidden="true" style="background:${c}">${esc(n[0].toUpperCase())}</div><h3>${esc(n)}${isSup(id) ? CHIP : ''}${isCreator(id) ? CCHIP : ''}${r.banned ? ' <span class="note">(banned)</span>' : ''}</h3>${isSup(id) && p.fav ? `<p class="chip" style="margin:6px 0 0">Pinned: ${esc(p.fav)}</p>` : ''}${p.bio ? `<p class="bio">${esc(p.bio)}</p>` : ''}<dl>${isSup(id) ? '' : row('Favourite anime', p.fav)}${row('Watching right now', p.watching)}${row('Favourite genre', p.genre)}</dl>${badgeHtml(id)}${profileList(id)}<p class="cnt">${msgs} recent messages · ${shows} shows added ${rep}</p>${adminBtns}</div></div>`;
+  return `<div class="pcard"><div class="ban" style="background:${c}"></div><div class="in"><div class="av" aria-hidden="true" style="background:${c}">${esc(n[0].toUpperCase())}</div><h3>${esc(n)}${isSup(id) ? CHIP : ''}${isCreator(id) ? CCHIP : ''}${r.banned ? ' <span class="note">(banned)</span>' : ''}</h3>${perks(id) && p.fav ? `<p class="chip" style="margin:6px 0 0">Pinned: ${esc(p.fav)}</p>` : ''}${p.bio ? `<p class="bio">${esc(p.bio)}</p>` : ''}<dl>${perks(id) ? '' : row('Favourite anime', p.fav)}${row('Watching right now', p.watching)}${row('Favourite genre', p.genre)}</dl>${badgeHtml(id)}${profileList(id)}<p class="cnt">${msgs} recent messages · ${shows} shows added ${rep}</p>${adminBtns}</div></div>`;
 }
 function drawMembers(){
   if (!S.loaded) { $('memlist').innerHTML = `<li class="empty">${sb ? 'Loading members…' : 'Members show up once the club is connected.'}</li>`; return; }
@@ -301,7 +329,7 @@ function drawMembers(){
 }
 function drawColors(){
   const cur = document.querySelector('#pcolors input:checked')?.value;
-  const cs = PAL.map((c, i) => [c, PALN[i]]).concat(isSup(S.me) ? PAL2.map((c, i) => [c, PAL2N[i]]) : []);
+  const cs = PAL.map((c, i) => [c, PALN[i]]).concat(perks(S.me) ? PAL2.map((c, i) => [c, PAL2N[i]]) : []);
   $('pcolors').innerHTML = cs.map(([c, n], i) => `<label><input type="radio" name="pcolor" id="pc${i}" value="${c}" style="background:${c}">${n}</label>`).join('');
   const r = document.querySelector(`#pcolors input[value="${cur || PAL[0]}"]`) || document.querySelector('#pcolors input'); r.checked = true;
 }
@@ -357,9 +385,9 @@ $('welcomeX').addEventListener('click', () => { try { localStorage.setItem('kc-w
 // ---------- supporter pass ----------
 function drawSupport(){
   const b = $('buyBtn');
-  if (okHttps(S.payLink) && !S.me) { b.href = '#support'; b.removeAttribute('target'); b.removeAttribute('aria-disabled'); b.textContent = 'Sign in to support'; $('buyNote').textContent = 'Sign in first so your perks land on your account.'; }
+  if (okHttps(S.payLink) && !S.me) { b.href = '#membership'; b.removeAttribute('target'); b.removeAttribute('aria-disabled'); b.textContent = 'Sign in to support'; $('buyNote').textContent = 'Sign in first so your perks land on your account.'; }
   else if (okHttps(S.payLink)) { const u = new URL(S.payLink); u.searchParams.set('client_reference_id', S.me); if (S.email) u.searchParams.set('prefilled_email', S.email); b.href = u.toString(); b.target = '_blank'; b.rel = 'noopener'; b.removeAttribute('aria-disabled'); b.textContent = 'Support the club'; $('buyNote').textContent = 'You choose the amount on the payment page. Your perks switch on by themselves a few seconds after paying.'; }
-  else { b.href = '#support'; b.removeAttribute('target'); b.setAttribute('aria-disabled', 'true'); b.textContent = 'Payments open soon'; $('buyNote').textContent = 'The owner hasn’t added a payment link yet.'; }
+  else { b.href = '#membership'; b.removeAttribute('target'); b.setAttribute('aria-disabled', 'true'); b.textContent = 'Payments open soon'; $('buyNote').textContent = 'The owner hasn’t added a payment link yet.'; }
   const ids = Object.keys(S.roles).filter(isSup).sort((a, c) => ms(S.roles[a].supporter_since || 0) - ms(S.roles[c].supporter_since || 0));
   $('wallList').innerHTML = ids.length ? ids.map(i => `<li><button class="chip nm" type="button" data-prof="${esc(i)}" style="font-size:13px;padding:6px 12px;margin:0">${esc(nameOf(i))}</button></li>`).join('') : '<li class="note">No supporters yet. Be the first.</li>';
   const st = $('claimState'), mine = S.claims.find(c => c.user_id === S.me);
@@ -488,20 +516,25 @@ $('upForm').addEventListener('submit', async e => {
 function drawSub(){
   const ok = canUpload();
   $('subBox').hidden = ok; $('upForm').hidden = !ok;
-  const b = $('subBtn');
-  if (!S.me) { b.href = '#watch'; b.removeAttribute('target'); b.removeAttribute('aria-disabled'); b.textContent = 'Sign in to subscribe'; $('subNote').textContent = 'Cancel any time.'; }
+  const b = $('subBtn'), mem = isMem(S.me);
+  $('freeBtn').hidden = !!S.me;
+  if (!S.me) { b.href = '#membership'; b.removeAttribute('target'); b.removeAttribute('aria-disabled'); b.textContent = 'Sign in to join'; $('subNote').textContent = 'Cancel any time.'; }
+  else if (isCreator(S.me) || S.owner) { b.hidden = true; $('subNote').textContent = ''; }
   else if (okHttps(S.subLink)) {
     const u = new URL(S.subLink); u.searchParams.set('client_reference_id', S.me); if (S.email) u.searchParams.set('prefilled_email', S.email);
-    b.href = u.toString(); b.target = '_blank'; b.rel = 'noopener'; b.removeAttribute('aria-disabled'); b.textContent = 'Subscribe for €2/month';
-    $('subNote').textContent = S.subs[S.me] && !isCreator(S.me) ? 'Your subscription has ended. Subscribe again to keep sharing.' : 'Cancel any time. Your upload box opens here a few seconds after paying.';
-  } else { b.href = '#watch'; b.removeAttribute('target'); b.setAttribute('aria-disabled', 'true'); b.textContent = 'Subscriptions open soon'; $('subNote').textContent = 'The owner is still setting up payments.'; }
-  $('subMine').innerHTML = S.owner && !isCreator(S.me) ? 'You’re the owner, so you can always upload.' : isCreator(S.me) ? `You’re a Creator subscriber. Thank you!${okHttps(S.portalLink) ? ` <a href="${esc(S.portalLink)}" target="_blank" rel="noopener">Manage or cancel your subscription</a>` : ''}` : '';
+    b.hidden = false; b.href = u.toString(); b.target = '_blank'; b.rel = 'noopener'; b.removeAttribute('aria-disabled'); b.textContent = 'Become a member';
+    $('subNote').textContent = S.subs[S.me] && !isCreator(S.me) ? 'Your membership has ended. Join again any time.' : 'Cancel any time. Your perks switch on here a few seconds after paying.';
+  } else { b.href = '#membership'; b.removeAttribute('target'); b.setAttribute('aria-disabled', 'true'); b.textContent = 'Memberships open soon'; $('subNote').textContent = 'The owner is still setting up payments.'; }
+  const manage = okHttps(S.portalLink) ? ` <a href="${esc(S.portalLink)}" target="_blank" rel="noopener">Manage or cancel your membership</a>` : '';
+  $('subMine').innerHTML = isCreator(S.me) ? `You’re a member. Thank you!${manage}` : S.owner ? 'You’re the owner, so you already have every member perk.' : '';
+  $('upMine').innerHTML = S.owner && !isCreator(S.me) ? 'You’re the owner, so you can always upload.' : isCreator(S.me) ? 'You’re a member, so you can upload.' : '';
 }
 $('subBtn').addEventListener('click', e => {
-  if (!S.me) { e.preventDefault(); openAuth('in'); return; }
+  if (!S.me) { e.preventDefault(); openAuth('up'); return; }
   if ($('subBtn').getAttribute('aria-disabled')) e.preventDefault();
-  else setStatus('Finish paying in the new tab. Your upload box opens here by itself.');
+  else setStatus('Finish paying in the new tab. Your member perks switch on here by themselves.');
 });
+$('freeBtn').addEventListener('click', () => openAuth('up'));
 
 // likes, comments, live reactions
 $('reacts').insertAdjacentHTML('beforeend', REACTS.map((r, i) => `<button type="button" data-react="${i}" aria-label="React ${r}">${r}</button>`).join(''));
@@ -560,7 +593,7 @@ const coverHtml = (w, cls = '') => w.cover ? `<img alt="" src="${esc(w.cover)}" 
 function drawParties(){
   const list = upcoming();
   if (!S.loaded) { $('evlist').innerHTML = `<li class="note">${sb ? 'Loading parties…' : 'Parties show up once the club is connected.'}</li>`; return; }
-  $('evlist').innerHTML = list.length ? list.slice(0, 12).map(ev => { const w = evWhat(ev), going = S.rsvps.filter(r => r.event_id === ev.id).length; return `<li><button class="evcard${evLive(ev) ? ' live' : ''}" type="button" data-ev="${esc(ev.id)}">${coverHtml(w)}<span class="t"><b>${esc(ev.title)}</b><span class="note">${esc(w.title)}${ev.note ? ' · ' + esc(ev.note) : ''}</span><span class="note">${esc(whenText(ev))} · ${going} going · host ${esc(nameOf(ev.user_id))}</span><span class="cd">${esc(countdown(ev))}</span></span></button></li>`; }).join('') : '<li class="note">No parties planned yet. Host the first one!</li>';
+  $('evlist').innerHTML = list.length ? list.slice(0, 12).map(ev => { const w = evWhat(ev), going = S.rsvps.filter(r => r.event_id === ev.id).length; return `<li><button class="evcard${evLive(ev) ? ' live' : ''}" type="button" data-ev="${esc(ev.id)}">${coverHtml(w)}<span class="t"><b>${esc(ev.title)}${ev.weekly ? ' <span class="chip" style="margin:0 0 0 4px">Every Friday</span>' : ''}</b><span class="note">${esc(w.title)}${ev.note ? ' · ' + esc(ev.note) : ''}</span><span class="note">${esc(whenText(ev))} · ${going} going${ev.weekly ? '' : ' · host ' + esc(nameOf(ev.user_id))}</span><span class="cd">${esc(countdown(ev))}</span></span></button></li>`; }).join('') : '<li class="note">No parties planned yet. Host one!</li>';
   // what can be watched
   const cur = $('evShow').value;
   const lib = [...S.anime].sort((x, y) => x.title.localeCompare(y.title)), vids = allShows().filter(v => !v.pending);
@@ -569,6 +602,23 @@ function drawParties(){
   $('evHint').textContent = lib.length || vids.length ? '' : 'Add an anime to the library first, then you can host a party for it.';
   if ($('evdlg').open && S.evOpen) drawEvent(S.evOpen);
 }
+// ---------- welcome section + the weekly Friday party ----------
+const nextParty = () => { const u = upcoming(); return u.find(ev => ev.weekly) || u[0]; };
+function drawHero(){
+  $('heroCopy').hidden = !!S.me;
+  const ev = S.loaded ? nextParty() : null;
+  $('friWrap').hidden = !ev; $('nextBtn').hidden = !ev;
+  if (!ev) return;
+  const w = evWhat(ev), going = S.rsvps.filter(r => r.event_id === ev.id).length, card = $('friCard');
+  card.dataset.ev = ev.id; card.classList.toggle('live', evLive(ev));
+  card.innerHTML = `${coverHtml(w)}<span class="t"><span class="kick">${ev.weekly ? 'Every Friday · club watch party' : 'Next watch party'}</span><b>${esc(ev.title)}</b><span class="show">${esc(w.title)}${ev.note ? ' · ' + esc(ev.note) : ''}</span><span class="note">${esc(whenText(ev))} your time · ${going} going</span><span class="cd" id="friCd">${esc(countdown(ev))}</span><span class="go">${evLive(ev) ? 'Join now →' : 'Open the party room →'}</span></span>`;
+  $('friVote').hidden = !ev.weekly;
+}
+$('friCard').addEventListener('click', () => { const id = $('friCard').dataset.ev; if (id) openEvent(id); });
+$('nextBtn').addEventListener('click', () => { const id = $('friCard').dataset.ev; if (id) openEvent(id); });
+$('joinBtn').addEventListener('click', () => openAuth('up'));
+setInterval(() => { const ev = S.events.find(x => x.id === $('friCard').dataset.ev), el = $('friCd'); if (ev && el && curView === 'watch') { const t = countdown(ev); if (el.textContent !== t) el.textContent = t; } }, 1000);
+
 function drawEvent(id){
   const ev = S.events.find(x => x.id === id), w = ev && evWhat(ev);
   if (!w) { $('evdlg').close(); return; }
@@ -599,15 +649,17 @@ function gotSync(d){
   SYNC[d.id] = st;
   if (changed && $('evdlg').open && S.evOpen === d.id) { drawSyncBox(); if (navigator.vibrate) navigator.vibrate(120); }
 }
+// The Friday party's clock starts by itself at party time, until a host takes over
+const autoSync = ev => ev?.weekly && evLive(ev) ? { ep: String(ev.note || '').replace(/^Episode\s*/i, ''), pos: (Date.now() - evStart(ev)) / 1000, playing: true, rec: Date.now(), msg: 'Started by itself at party time. Match this time on your own player.' } : null;
 function syncHtml(ev){
-  const st = SYNC[ev.id], host = isPartyHost(ev.id);
+  const st = SYNC[ev.id] || autoSync(ev), host = isPartyHost(ev.id);
   const clock = st ? `<span class="sclock${st.playing ? ' on' : ''}"><b id="sclock">${st.playing ? '▶' : '⏸'} ${mmss(syncPos(st))}</b>${st.ep ? ` · Episode ${esc(st.ep)}` : ''}</span><span class="note">${st.msg ? esc(st.msg) : st.playing ? 'Playing. Match this time on your own player.' : 'Paused. Pause yours at this time too.'}</span>`
     : `<span class="note">${host ? 'You’re the host. Use the controls to keep everyone in sync.' : 'Waiting for the host to start the episode clock…'}</span>`;
   const ctl = host ? `<div class="sctl"><label class="sr" for="sep">Episode</label><input id="sep" placeholder="Episode #" maxlength="20" value="${esc(st?.ep || '')}"><button class="btn sm sky" type="button" data-sync="start">▶ Start from 0:00</button><button class="btn sm ghost" type="button" data-sync="${st?.playing ? 'pause' : 'resume'}">${st?.playing ? '⏸ Pause' : '▶ Resume'}</button><button class="btn sm ghost" type="button" data-sync="back">−10s</button><button class="btn sm ghost" type="button" data-sync="fwd">+10s</button><label class="sr" for="sat">Jump to</label><input id="sat" placeholder="12:34" maxlength="8" inputmode="numeric"><button class="btn sm ghost" type="button" data-sync="jump">Jump</button></div>` : '';
   return `<b>Episode clock</b>${clock}${ctl}`;
 }
 function drawSyncBox(){ const ev = S.events.find(x => x.id === S.evOpen), box = $('evsync'); if (ev && box) { const a = document.activeElement?.id; box.innerHTML = syncHtml(ev); if (a === 'sep' || a === 'sat') $(a)?.focus(); } }
-function tickSync(){ const st = SYNC[S.evOpen], el = $('sclock'); if (st && el) el.textContent = (st.playing ? '▶ ' : '⏸ ') + mmss(syncPos(st)); }
+function tickSync(){ const st = SYNC[S.evOpen] || autoSync(S.events.find(x => x.id === S.evOpen)), el = $('sclock'); if (st && el) el.textContent = (st.playing ? '▶ ' : '⏸ ') + mmss(syncPos(st)); }
 setInterval(() => { for (const id of Object.keys(SYNC)) if (SYNC[id].mine) sendSync(id); }, 5000);
 $('evdlg').addEventListener('click', e => {
   const b = e.target.closest('[data-sync]'); if (!b || !isPartyHost(S.evOpen)) return;
@@ -628,7 +680,7 @@ function openEvent(id){
   $('evmsgs').scrollTop = $('evmsgs').scrollHeight;
 }
 setInterval(() => { if ($('evdlg').open && S.evOpen) { tickSync(); const ev = S.events.find(x => x.id === S.evOpen); const el = $('evcd'); if (ev && el) { const was = el.classList.contains('live'); el.textContent = countdown(ev); if (was !== evLive(ev)) drawEvent(S.evOpen); } } }, 1000);
-setInterval(drawParties, 30000);
+setInterval(() => { drawParties(); drawHero(); }, 30000);
 $('evlist').addEventListener('click', e => { const b = e.target.closest('[data-ev]'); if (b) openEvent(b.dataset.ev); });
 $('evclose').addEventListener('click', () => $('evdlg').close());
 $('evdlg').addEventListener('click', async e => {
@@ -699,6 +751,7 @@ function drawOwner(){
   if (document.activeElement !== $('slink') && !$('slink').value) $('slink').value = S.subLink;
   if (document.activeElement !== $('portlink') && !$('portlink').value) $('portlink').value = S.portalLink;
   if (document.activeElement !== $('mbase') && !$('mbase').value) $('mbase').value = S.mediaBase;
+  if (document.activeElement !== $('wkOn')) $('wkOn').checked = S.weekly !== 'off';
   const pend = S.videos.filter(v => !v.approved);
   $('vreview').innerHTML = pend.length ? pend.map(v => `<div class="oitem"><div><b>${esc(v.title)}</b><div class="note">by ${esc(nameOf(v.user_id))}${v.descr ? ' · ' + esc(v.descr) : ''}</div></div><button class="btn sm ghost" type="button" data-watch="${esc(v.id)}">Watch</button><button class="btn sm sky" type="button" data-approve-v="${esc(v.id)}">Approve</button><button class="btn sm ghost" type="button" data-reject-v="${esc(v.id)}">Reject</button></div>`).join('') : '<p class="note">Nothing to review.</p>';
   $('reports').innerHTML = S.reports.length ? S.reports.map(r => `<div class="oitem"><div><b>${esc(r.reason)}</b><div class="note">${esc(r.what || r.target_type)}${r.note ? ' · “' + esc(r.note) + '”' : ''} · reported by ${esc(nameOf(r.user_id))}</div></div>${r.target_type !== 'profile' ? `<button class="btn sm" type="button" data-rmitem="${esc(r.id)}">Remove it</button>` : `<button class="btn sm ghost" type="button" data-prof="${esc(r.target_id)}">Open profile</button>`}<button class="btn sm ghost" type="button" data-dismiss-r="${esc(r.id)}">Dismiss</button></div>`).join('') : '<p class="note">No reports.</p>';
@@ -733,10 +786,11 @@ $('ownerBox').addEventListener('click', async e => {
 $('linkForm').addEventListener('submit', async e => {
   e.preventDefault(); if (!S.owner) return;
   const rows = [['pay_link', $('plink').value.trim()], ['sub_link', $('slink').value.trim()], ['portal_link', $('portlink').value.trim()], ['media_base', $('mbase').value.trim()]];
+  const wk = $('wkOn').checked ? 'on' : 'off';
   if (rows.some(([, v]) => v && !okHttps(v))) return setStatus('Links must start with https://');
-  const { error } = await sb.from('settings').upsert(rows.map(([key, value]) => ({ key, value })));
+  const { error } = await sb.from('settings').upsert([...rows, ['weekly_party', wk]].map(([key, value]) => ({ key, value })));
   if (error) return fail(error);
-  setStatus('Links saved.'); refresh('settings');
+  setStatus('Saved.'); if (wk === 'on') await sb.rpc('ensure_weekly_party'); refresh('settings'); refresh('events');
 });
 // ---------- presence ----------
 function drawHere(){
@@ -917,15 +971,15 @@ setInterval(drawBell, 30000);
 
 // ---------- Club tab: pick of the week, airing schedule, polls, suggestions ----------
 const isoWeek = (d = new Date()) => { const t = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())); const day = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - day); const y = t.getUTCFullYear(); const w = Math.ceil(((t - Date.UTC(y, 0, 1)) / 864e5 + 1) / 7); return `${y}-W${String(w).padStart(2, '0')}`; };
-function tally(week){ const c = {}; for (const v of S.wvotes) if (v.week === week) c[v.anime_id] = (c[v.anime_id] || 0) + 1; return Object.entries(c).map(([id, n]) => ({ a: S.anime.find(x => x.id === id), n })).filter(x => x.a).sort((x, y) => y.n - x.n || x.a.title.localeCompare(y.a.title)); }
+function tally(week){ const c = {}; for (const v of S.wvotes) if (v.week === week) c[v.anime_id] = (c[v.anime_id] || 0) + (isMem(v.user_id) ? 2 : 1); return Object.entries(c).map(([id, n]) => ({ a: S.anime.find(x => x.id === id), n })).filter(x => x.a).sort((x, y) => y.n - x.n || x.a.title.localeCompare(y.a.title)); }
 function drawPick(){
   const wk = isoWeek(), last = isoWeek(new Date(Date.now() - 7 * 864e5)), t = tally(wk), lw = tally(last)[0], my = S.wvotes.find(v => v.week === wk && v.user_id === S.me);
   const opts = [...S.anime].sort((a, b) => a.title.localeCompare(b.title)).map(a => `<option value="${esc(a.id)}"${my?.anime_id === a.id ? ' selected' : ''}>${esc(a.title)}</option>`).join('');
   const max = t[0]?.n || 1;
   $('pickBox').innerHTML = `${lw ? `<div class="winner">${coverOk(lw.a.cover_url) ? `<img src="${esc(lw.a.cover_url)}" alt="">` : ''}<div><span class="note">Last week’s pick</span><b>${esc(lw.a.title)}</b><span class="note">${lw.n} vote${lw.n === 1 ? '' : 's'}</span></div></div>` : ''}
-  <p class="note">Vote for the anime everyone should watch this week. Voting resets every Monday.</p>
+  <p class="note">Vote for the anime everyone should watch this week. The winner is the show at <b>Friday Night Anime</b> (Fridays 20:00 Vilnius time). Voting resets every Monday. <a href="#membership">Members’</a> votes count double.</p>
   ${S.me ? `<form id="pickForm" class="inl"><label class="sr" for="pickSel">Your pick</label><select id="pickSel"><option value="">Choose an anime</option>${opts}</select><button class="btn sm sky">${my ? 'Change vote' : 'Vote'}</button></form>` : '<p class="note">Sign in to vote.</p>'}
-  <ol class="bars">${t.slice(0, 8).map(x => `<li><span class="lbl">${esc(x.a.title)}</span><span class="bar"><i style="width:${Math.round(x.n / max * 100)}%"></i></span><b>${x.n}</b></li>`).join('') || '<li class="note">No votes yet this week. Be the first!</li>'}</ol>`;
+  <ol class="bars">${t.slice(0, 8).map(x => `<li><span class="lbl">${esc(x.a.title)}</span><span class="bar"><i style="width:${Math.round(x.n / max * 100)}%"></i></span><b title="points">${x.n}</b></li>`).join('') || '<li class="note">No votes yet this week. Be the first!</li>'}</ol>`;
 }
 document.addEventListener('submit', async e => {
   if (e.target.id !== 'pickForm') return; e.preventDefault();
@@ -940,8 +994,7 @@ async function loadAiring(){
   const out = [];
   try {
     for (let p = 1; p <= 6; p++) {
-      const r = await fetch('https://graphql.anilist.co', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ query: q, variables: { a: now - 3600, b: now + 7 * 86400, p } }) });
-      const d = (await r.json())?.data?.Page; if (!d) break;
+      const d = (await al(q, { a: now - 3600, b: now + 7 * 86400, p }))?.Page; if (!d) break;
       out.push(...d.airingSchedules); if (!d.pageInfo?.hasNextPage) break;
     }
   } catch (err) { console.warn(err); }
@@ -964,8 +1017,7 @@ $('airBox').addEventListener('click', async e => {
   if (needSignIn('add anime')) return;
   b.disabled = true;
   try {
-    const r = await fetch('https://graphql.anilist.co', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ query: 'query($id:Int){Media(id:$id){id title{english romaji} coverImage{extraLarge large} averageScore episodes seasonYear genres}}', variables: { id: +b.dataset.airadd } }) });
-    const m = (await r.json())?.data?.Media; if (!m) throw new Error('not found');
+    const m = (await al('query($id:Int){Media(id:$id){id title{english romaji} coverImage{extraLarge large} averageScore episodes seasonYear genres}}', { id: +b.dataset.airadd }))?.Media; if (!m) throw new Error('not found');
     const en = toEntry(m);
     const { error } = await sb.from('anime').insert({ ...en, genre: en.genre || 'Action', status: 'Watching', user_id: S.me });
     if (error) throw error; setStatus(`Added ${en.title} to the library.`); await refresh('anime'); drawAiring();
@@ -1042,7 +1094,7 @@ const LOADERS = {
   rsvps: async () => { const { data } = await sb.from('rsvps').select('event_id,user_id').limit(5000); S.rsvps = data || []; },
   reports: async () => { if (!S.owner) { S.reports = []; return; } const { data } = await sb.from('reports').select('*').order('created_at', { ascending: false }).limit(300); S.reports = data || []; },
   claims: async () => { if (!S.me) { S.claims = []; return; } const { data } = await sb.from('claims').select('*').limit(500); S.claims = data || []; },
-  settings: async () => { const { data } = await sb.from('settings').select('key,value'); const g = k => (data || []).find(r => r.key === k)?.value || ''; S.payLink = g('pay_link'); S.subLink = g('sub_link'); S.portalLink = g('portal_link'); S.mediaBase = g('media_base'); $('upLimit').textContent = useR2() ? '5 GB' : '50 MB'; },
+  settings: async () => { const { data } = await sb.from('settings').select('key,value'); const g = k => (data || []).find(r => r.key === k)?.value || ''; S.payLink = g('pay_link'); S.subLink = g('sub_link'); S.portalLink = g('portal_link'); S.mediaBase = g('media_base'); S.weekly = g('weekly_party') || 'on'; $('upLimit').textContent = useR2() ? '5 GB' : '50 MB'; },
   episodes: async () => { const { data } = await sb.from('episodes').select('*').order('ep').limit(5000); S.eps = data || []; if ($('artdlg').open && S.artOpen != null) openArt(S.artOpen); },
   user_list: async () => { const { data } = await sb.from('user_list').select('*').limit(20000); S.ulist = data || []; },
   polls: async () => { const { data } = await sb.from('polls').select('*').order('created_at', { ascending: false }).limit(100); S.polls = data || []; },
@@ -1053,7 +1105,7 @@ const LOADERS = {
   subscriptions: async () => { const { data } = await sb.from('subscriptions').select('user_id,status,current_period_end').limit(5000); S.subs = {}; for (const r of data || []) S.subs[r.user_id] = r; }
 };
 function drawAll(){
-  drawTabs(); drawMsgs(); drawShelf(); drawMembers(); drawColors(); fillForm(); drawSupport(); drawMine(); drawPlaylist(); drawParties(); drawSub(); drawOwner(); drawWelcome(); drawAuth(); drawClub(); drawBell(); drawReplyBar();
+  drawTabs(); drawMsgs(); drawShelf(); drawMembers(); drawColors(); fillForm(); drawSupport(); drawMine(); drawPlaylist(); drawParties(); drawSub(); drawOwner(); drawWelcome(); drawAuth(); drawClub(); drawBell(); drawReplyBar(); drawHero();
   if (S.peers.length) drawHere();
 }
 const timers = {};
@@ -1064,6 +1116,7 @@ function refresh(t){
   });
 }
 async function loadAll(){
+  try { await sb.rpc('ensure_weekly_party'); } catch {}
   await LOADERS.roles();
   await Promise.all(Object.entries(LOADERS).filter(([k]) => k !== 'roles').map(([, f]) => f().catch(e => console.warn(e))));
   await Promise.all(ROOMS.map(r => loadRoom(r.id)));
@@ -1093,7 +1146,7 @@ function drawAuth(){
 function setMode(m){
   authMode = m;
   $('modeIn').setAttribute('aria-pressed', m === 'in'); $('modeUp').setAttribute('aria-pressed', m === 'up');
-  $('aNickL').hidden = m !== 'up';
+  $('aNickL').hidden = m !== 'up'; $('aTerms').hidden = m !== 'up';
   $('aEmail').closest('label').hidden = m === 'reset';
   $('aEmail').required = m !== 'reset';
   $('aPass').autocomplete = m === 'in' ? 'current-password' : 'new-password';
@@ -1159,8 +1212,8 @@ async function loadGallery(type){
     $('ggrid').innerHTML = '<li class="empty">Loading artwork…</li>';
     const query = 'query($t:MediaType){Page(perPage:30){media(type:$t,sort:TRENDING_DESC,isAdult:false){id title{english romaji native} coverImage{extraLarge large color} bannerImage description(asHtml:false) genres averageScore episodes chapters seasonYear startDate{year} format}}}';
     try {
-      const r = await fetch('https://graphql.anilist.co', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ query, variables: { t: type } }) });
-      GAL[type] = ((await r.json())?.data?.Page?.media || []).filter(m => Number.isInteger(m.id));
+      const d = await al(query, { t: type });
+      GAL[type] = d ? (d.Page?.media || []).filter(m => Number.isInteger(m.id)) : null;
     } catch { GAL[type] = null; }
   }
   const list = GAL[type];

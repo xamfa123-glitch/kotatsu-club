@@ -25,8 +25,7 @@
 <link rel="canonical" href="https://kotatsuclub.top/">
 <meta name="theme-color" content="#12121C">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34'%3E%3Crect x='3' y='12' width='28' height='10' rx='3' fill='none' stroke='%23FF7A90' stroke-width='3'/%3E%3Cpath d='M7 22v8M27 22v8M10 12c0-5 14-5 14 0' fill='none' stroke='%23FF7A90' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="fonts.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -38,6 +37,7 @@
 <a href="#chat" data-tab="chat"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>Chat</span><b class="badge" id="chatBadge" hidden></b></a>
 <a href="#shelf" data-tab="shelf"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4v16M10 4v16M15 5l4 15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg><span>Library</span></a>
 <a href="#club" data-tab="club"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.3 6.8 19.1l1-5.8L3.5 9.2l5.9-.8z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>Club</span></a>
+<a href="#membership" data-tab="membership"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9l4 3 4-6 4 6 4-3-2 10H6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>Membership</span></a>
 <a href="#me" data-tab="me"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Me</span></a>
 <a href="#owner" data-tab="owner" id="ownerTab" hidden><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>Owner</span></a>
 </nav>
@@ -56,6 +56,15 @@
 <main>
 <!-- WATCH -->
 <section id="theater" class="wrap theater view" data-view="watch" aria-label="Watch">
+<div class="hero1" id="hero">
+<div class="hcopy" id="heroCopy">
+<h1>Watch anime together, not alone.</h1>
+<p class="lead">Join watch parties, share your list and find your next favourite show. Free to join.</p>
+<div class="hbtns"><button class="btn" type="button" id="joinBtn">Join free</button><button class="btn ghost" type="button" id="nextBtn" hidden>See the next party</button></div>
+<p class="note">Everyone watches on their own Crunchyroll or Netflix. The host’s clock keeps you in sync.</p>
+</div>
+<div class="friwrap" id="friWrap" hidden><button class="fri" type="button" id="friCard"></button><p class="note" id="friVote">The show is this week’s Pick of the week. <a href="#club">Vote for it in Club</a>.</p></div>
+</div>
 <div class="parties" id="parties">
 <div class="bar"><h2>Watch parties</h2><button class="btn sm" type="button" id="hostOpen">＋ Host a party</button></div>
 <p class="note" style="margin:6px 0 0">Pick a show and a time. When it starts, everyone presses play together and chats along. For shows on Netflix or Crunchyroll, everyone plays it on their own account.</p>
@@ -93,14 +102,14 @@
 </div>
 <ul class="plist" id="plist"></ul>
 </div>
-<details class="card more" id="upMore"><summary>＋ Share your own anime <span class="chip creator">Creators</span></summary>
+<details class="card more" id="upMore"><summary>＋ Share your own anime <span class="chip creator">Members</span></summary>
 <div class="subbox" id="subBox">
-<div><span class="chip creator" style="margin:0">Creator</span><h3 style="margin:8px 0 4px">Share your anime with the club</h3>
-<p class="note" style="margin:0">Creator subscribers can upload their own animations to the theater, get a Creator badge and help keep the club running.</p></div>
-<div class="buy"><div class="price">€2<small>/month</small></div><a class="btn" id="subBtn" href="#watch" aria-disabled="true">Subscriptions open soon</a><span class="note" id="subNote">Cancel any time.</span></div>
+<div><span class="chip creator" style="margin:0">Members</span><h3 style="margin:8px 0 4px">Share your anime with the club</h3>
+<p class="note" style="margin:0">Uploading your own animations is part of the €2/month membership, along with a few other extras.</p></div>
+<a class="btn" href="#membership">See membership</a>
 </div>
 <form class="add upl" id="upForm" hidden>
-<p class="note" id="subMine"></p>
+<p class="note" id="upMine"></p>
 <p class="note">Made something? Upload it, and once the owner has had a quick look everyone can watch it here. Only your own work: no clips from other studios. MP4 or WebM, up to <span id="upLimit">50 MB</span>.</p>
 <div class="row">
 <label for="vtitle">Title<input id="vtitle" autocomplete="off" maxlength="80" placeholder="My first animation"></label>
@@ -197,9 +206,39 @@
 </div>
 </section>
 
+<section id="rules" class="rules"><div class="wrap">
+<h2>House rules</h2>
+<div class="rule"><b>Tag your spoilers</b>Tick "Spoiler" when you talk plot, so nobody gets ambushed. Big spoilers go in #spoilers.</div>
+<div class="rule"><b>Every taste is welcome</b>Shōnen, shōjo, isekai or slow slice of life. No gatekeeping at this table.</div>
+<div class="rule"><b>Recommend with a reason</b>When you add a show, say why it got you. That is how the shelf stays good.</div>
+</div></section>
+</div>
+
+<!-- MEMBERSHIP -->
+<div class="view" data-view="membership" hidden>
+<section class="wrap" id="membershipTop" aria-labelledby="memH">
+<h2 id="memH">Membership</h2>
+<p class="lead">Kotatsu Club is free. Members keep the lights on and get a few extras.</p>
+<div class="plans">
+<div class="card plan">
+<h3>Free</h3><div class="price">€0</div>
+<ul class="ticks"><li>All chat rooms except #members</li><li>Watch parties, including Friday Night Anime</li><li>Your list and ratings</li><li>Polls, Pick of the week and ideas</li><li>Install it as an app</li></ul>
+<button class="btn ghost" type="button" id="freeBtn">Join free</button>
+</div>
+<div class="card plan hot">
+<span class="chip creator" style="align-self:flex-start;margin:0">Member</span>
+<h3>Member</h3><div class="price">€2<small>/month</small></div>
+<ul class="ticks"><li>Everything in Free</li><li>Member badge and four extra name colours</li><li>Pin your favourite anime on your profile</li><li>Your vote on the Friday show counts double</li><li>The #members chat room</li><li>Video uploads for creators</li></ul>
+<a class="btn" id="subBtn" href="#membership" aria-disabled="true">Memberships open soon</a>
+<span class="note" id="subNote">Cancel any time.</span>
+<span class="note" id="subMine"></span>
+</div>
+</div>
+<p class="note">Payments are handled by Stripe. You can cancel any time, and you can ask for a refund within 14 days. See the <a href="terms.html#refunds">refund rules</a>.</p>
+</section>
 <section id="support" class="wrap sup" aria-label="Support the club">
-<h2>Support the club</h2>
-<p class="note" style="margin:6px 0 18px">Keep the kotatsu warm. A one-time supporter pass helps pay for the club and gets you a few extras.</p>
+<h2>One-time support</h2>
+<p class="note" style="margin:6px 0 18px">Prefer to chip in once? Pay what you want and get the Supporter badge.</p>
 <div class="supgrid">
 <div class="card offer">
 <div class="buy">
@@ -227,12 +266,6 @@
 </div>
 </section>
 
-<section id="rules" class="rules"><div class="wrap">
-<h2>House rules</h2>
-<div class="rule"><b>Tag your spoilers</b>Tick "Spoiler" when you talk plot, so nobody gets ambushed. Big spoilers go in #spoilers.</div>
-<div class="rule"><b>Every taste is welcome</b>Shōnen, shōjo, isekai or slow slice of life. No gatekeeping at this table.</div>
-<div class="rule"><b>Recommend with a reason</b>When you add a show, say why it got you. That is how the shelf stays good.</div>
-</div></section>
 </div>
 
 <!-- OWNER -->
@@ -244,7 +277,8 @@
 <label for="slink">€2/month Creator subscription link (Stripe Payment Link)<input id="slink" type="url" autocomplete="off" placeholder="https://buy.stripe.com/…"></label>
 <label for="mbase">Video storage address (Cloudflare R2 public URL)<input id="mbase" type="url" autocomplete="off" placeholder="https://pub-….r2.dev"></label>
 <label for="portlink">Manage-subscription link (Stripe customer portal)<input id="portlink" type="url" autocomplete="off" placeholder="https://billing.stripe.com/p/login/…"></label>
-<button class="btn sm" type="submit">Save links</button>
+<label class="chk" for="wkOn"><input id="wkOn" type="checkbox" checked>Run “Friday Night Anime” every Friday at 20:00 (Vilnius time), showing the Pick of the week</label>
+<button class="btn sm" type="submit">Save</button>
 </form>
 <h3 style="margin:8px 0 0;font-size:16px">Videos to review</h3>
 <p class="note">New member videos stay hidden until you approve them.</p>
@@ -258,7 +292,7 @@
 </div>
 </main>
 
-<footer>Kotatsu Club · anime data from <a href="https://anilist.co" target="_blank" rel="noopener">AniList</a> · <a href="#me">House rules</a></footer>
+<footer>Kotatsu Club · anime data from <a href="https://anilist.co" target="_blank" rel="noopener">AniList</a> · <a href="#rules">House rules</a> · <a href="#membership">Membership</a> · <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms and refunds</a> · <a href="terms.html#contact">Contact</a></footer>
 
 <dialog id="authDlg" aria-label="Sign in"><form id="authForm">
 <h2>Join the table</h2>
@@ -266,6 +300,7 @@
 <label for="aNick" id="aNickL" hidden>Nickname<input id="aNick" maxlength="30" autocomplete="nickname"></label>
 <label for="aEmail">Email<input id="aEmail" type="email" autocomplete="email" required></label>
 <label for="aPass">Password<input id="aPass" type="password" minlength="8" autocomplete="current-password" required></label>
+<p class="note" id="aTerms" hidden>By creating an account you agree to the <a href="terms.html" target="_blank">terms</a> and the <a href="privacy.html" target="_blank">privacy policy</a>.</p>
 <p class="err" id="aErr" role="alert"></p>
 <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" type="submit" id="aGo">Sign in</button><button class="btn ghost" type="button" id="aCancel">Cancel</button></div>
 <button class="rep" type="button" id="aForgot" style="align-self:flex-start">Forgot password?</button>
