@@ -77,3 +77,9 @@ revoke all on function public.ensure_weekly_party() from public;
 grant execute on function public.ensure_weekly_party() to anon, authenticated;
 grant execute on function public.week_leader(text) to anon, authenticated;
 grant execute on function public.is_member() to anon, authenticated;
+
+-- Party room links: the host's episode link (Crunchyroll etc.) and an optional Teleparty invite
+alter table public.events add column if not exists watch_url text
+  check (char_length(watch_url) <= 400 and watch_url ~ '^https://([a-z0-9-]+\.)?(crunchyroll\.com|netflix\.com|tubitv\.com|youtube\.com|youtu\.be|hidive\.com)/');
+alter table public.events add column if not exists party_url text
+  check (char_length(party_url) <= 400 and party_url ~ '^https://([a-z0-9-]+\.)?teleparty\.com/');

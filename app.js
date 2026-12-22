@@ -641,7 +641,7 @@ function drawEvent(id){
   const t = encodeURIComponent(w.title);
   const how = w.kind === 'video'
     ? (live ? `<button class="btn sky" type="button" data-join="${esc(ev.id)}">▶ Join and play in sync</button>` : '<span class="note">It plays right here on the site. Come back when the countdown ends.</span>')
-    : `<div class="sync" id="evsync">${syncHtml(ev)}</div><span class="note">${live ? 'Press play now' : 'When the countdown hits zero, press play'}${ev.note ? ' on ' + esc(ev.note) : ''} on your streaming service:</span><span class="ww"><a href="https://www.justwatch.com/us/search?q=${t}" target="_blank" rel="noopener">Where to stream</a><a href="https://www.crunchyroll.com/search?q=${t}" target="_blank" rel="noopener">Crunchyroll</a><a href="https://www.netflix.com/search?q=${t}" target="_blank" rel="noopener">Netflix</a></span>`;
+    : `${linksHtml(ev, t, live)}<div class="sync" id="evsync">${syncHtml(ev)}</div>`;
   $('evbody').innerHTML = `<div class="evtop">${coverHtml(w)}<div class="info"><h3>${esc(ev.title)}</h3><span class="note">${esc(w.title)}${ev.note ? ' · ' + esc(ev.note) : ''}</span><span class="note">${esc(whenText(ev))} · hosted by <button class="nm" type="button" data-prof="${esc(ev.user_id)}" style="font-size:inherit">${esc(nameOf(ev.user_id))}</button></span><span class="bigcd${live ? ' live' : ''}" id="evcd">${esc(countdown(ev))}</span>${how}<span class="note">${going.length} going${going.length ? ': ' + going.slice(0, 8).map(r => esc(nameOf(r.user_id))).join(', ') + (going.length > 8 ? '…' : '') : ''}</span><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ${me ? 'ghost' : ''} sm" type="button" data-rsvp="${esc(ev.id)}" aria-pressed="${me}">${me ? 'Going ✓' : "I'm in"}</button><button class="btn ghost sm" type="button" data-share="${esc(ev.id)}">Copy invite link</button>${S.me && (ev.user_id === S.me || S.owner) ? `<button class="del" type="button" data-delev="${esc(ev.id)}">Cancel party</button>` : ''}</div></div></div>`;
   const k = 'p-' + ev.id, cs = S.vcomments.filter(c => c.video_key === k).slice(-100), box = $('evmsgs');
   const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
@@ -649,6 +649,33 @@ function drawEvent(id){
   if (atBottom) box.scrollTop = box.scrollHeight;
   $('evText').placeholder = S.me ? 'Say something' : 'Sign in to chat';
 }
+// ---------- party room links: the host's episode link and an optional Teleparty invite ----------
+const WATCH_RE = /^https:\/\/([a-z0-9-]+\.)?(crunchyroll\.com|netflix\.com|tubitv\.com|youtube\.com|youtu\.be|hidive\.com)\/[^\s"'<>]*$/i;
+const TP_RE = /^https:\/\/([a-z0-9-]+\.)?teleparty\.com\/[^\s"'<>]*$/i;
+const siteName = u => /crunchyroll/i.test(u) ? 'Crunchyroll' : /netflix/i.test(u) ? 'Netflix' : /tubitv/i.test(u) ? 'Tubi' : /hidive/i.test(u) ? 'HIDIVE' : 'YouTube';
+function linksHtml(ev, t, live){
+  const host = isPartyHost(ev.id), wu = WATCH_RE.test(ev.watch_url || '') ? ev.watch_url : '', tp = TP_RE.test(ev.party_url || '') ? ev.party_url : '';
+  const btns = (wu ? `<a class="btn sky" href="${esc(wu)}" target="_blank" rel="noopener">▶ Open the episode on ${siteName(wu)}</a>` : '') + (tp ? `<a class="btn" href="${esc(tp)}" target="_blank" rel="noopener">Join the Teleparty</a>` : '');
+  const how = tp ? '<span class="note">With Teleparty, the host’s play and pause control everyone’s player. It needs the free Teleparty extension in Chrome or Edge on a computer. Everyone else can follow the clock below.</span>'
+    : `<span class="note">${live ? 'Press play now' : 'When the countdown hits zero, press play'}${ev.note ? ' on ' + esc(ev.note) : ''} and follow the host’s clock below. You’ll hear a beep whenever the host plays or pauses.</span>`;
+  const search = wu ? '' : `<span class="ww"><b>Find it:</b><a href="https://www.crunchyroll.com/search?q=${t}" target="_blank" rel="noopener">Crunchyroll</a><a href="https://www.netflix.com/search?q=${t}" target="_blank" rel="noopener">Netflix</a><a href="https://www.justwatch.com/us/search?q=${t}" target="_blank" rel="noopener">Where to stream</a></span>`;
+  const form = host ? `<details class="hostlinks"${wu || tp ? '' : ' open'}><summary>Host: add the episode link</summary><form id="linkEv" class="add"><label for="evWatch">Episode link (Crunchyroll, Netflix, Tubi, YouTube or HIDIVE)<input id="evWatch" type="url" maxlength="400" placeholder="https://www.crunchyroll.com/watch/…" value="${esc(ev.watch_url || '')}"></label><label for="evTp">Teleparty invite link (optional)<input id="evTp" type="url" maxlength="400" placeholder="https://redirect.teleparty.com/join/…" value="${esc(ev.party_url || '')}"></label><span class="note">Crunchyroll doesn’t let other websites play or pause its videos. To really play and pause for everyone, start a Teleparty on the episode (free Chrome or Edge extension) and paste its invite link here. Your clock buttons still beep on everyone’s screen either way.</span><button class="btn sm sky">Save links</button></form></details>` : '';
+  return `${btns ? `<div class="evbtns">${btns}</div>` : ''}${how}${search}${form}`;
+}
+document.addEventListener('submit', async e => {
+  if (e.target.id !== 'linkEv') return; e.preventDefault();
+  const ev = S.events.find(x => x.id === S.evOpen); if (!ev || !isPartyHost(ev.id)) return;
+  const wu = $('evWatch').value.trim(), tp = $('evTp').value.trim();
+  if (wu && !WATCH_RE.test(wu)) return setStatus('The episode link must be a Crunchyroll, Netflix, Tubi, YouTube or HIDIVE address.');
+  if (tp && !TP_RE.test(tp)) return setStatus('The Teleparty link must start with https:// and be on teleparty.com.');
+  const { error } = await sb.from('events').update({ watch_url: wu || null, party_url: tp || null }).eq('id', ev.id);
+  if (error) return fail(error);
+  ev.watch_url = wu || null; ev.party_url = tp || null; setStatus('Links saved. Everyone in the party room sees them now.'); drawEvent(ev.id); refresh('events');
+});
+// A short beep so viewers notice when the host plays or pauses
+let actx = null;
+function beep(){ try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); const o = actx.createOscillator(), g = actx.createGain(); o.frequency.value = 880; g.gain.setValueAtTime(.15, actx.currentTime); g.gain.exponentialRampToValueAtTime(.001, actx.currentTime + .35); o.connect(g).connect(actx.destination); o.start(); o.stop(actx.currentTime + .35); } catch {} }
+
 // ---------- synced watch party clock (each person plays on their own streaming service) ----------
 const SYNC = {}; // event id -> { ep, pos (seconds), playing, rec (local ms when pos was true), by, msg }
 const isPartyHost = id => { const ev = S.events.find(x => x.id === id); return !!(ev && S.me && (ev.user_id === S.me || S.owner)); };
@@ -662,7 +689,7 @@ function gotSync(d){
   const st = { ep: String(d.ep || '').slice(0, 20), pos, playing: !!d.playing, rec: Date.now(), msg: String(d.msg || '').slice(0, 80) };
   const changed = !old || old.playing !== st.playing || old.ep !== st.ep || Math.abs(syncPos(old) - pos) > 4;
   SYNC[d.id] = st;
-  if (changed && $('evdlg').open && S.evOpen === d.id) { drawSyncBox(); if (navigator.vibrate) navigator.vibrate(120); }
+  if (changed && $('evdlg').open && S.evOpen === d.id) { drawSyncBox(); if (navigator.vibrate) navigator.vibrate(120); if (old && old.playing !== st.playing) beep(); const bx = $('evsync'); if (bx) { bx.classList.remove('flash'); void bx.offsetWidth; bx.classList.add('flash'); } }
 }
 // The Friday party's clock starts by itself at party time, until a host takes over
 const autoSync = ev => ev?.weekly && evLive(ev) ? { ep: String(ev.note || '').replace(/^Episode\s*/i, ''), pos: (Date.now() - evStart(ev)) / 1000, playing: true, rec: Date.now(), msg: 'Started by itself at party time. Match this time on your own player.' } : null;
@@ -1352,13 +1379,23 @@ const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.p
 function drawAppBtn(){ $('appBtn').hidden = standalone(); }
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; drawAppBtn(); });
 addEventListener('appinstalled', () => { installEvt = null; drawAppBtn(); setStatus('Installed! Kotatsu Club is on your home screen.'); });
-$('appBtn').addEventListener('click', async () => {
-  if (installEvt) { installEvt.prompt(); const r = await installEvt.userChoice.catch(() => null); if (r?.outcome === 'accepted') installEvt = null; return; }
-  $('appbody').innerHTML = isIOS()
-    ? '<ol class="steps"><li>Open this site in <b>Safari</b>.</li><li>Tap the <b>Share</b> button (square with an arrow).</li><li>Tap <b>Add to Home Screen</b>, then <b>Add</b>.</li></ol>'
-    : '<ol class="steps"><li>Open this site in <b>Chrome</b>.</li><li>Tap the <b>⋮ menu</b> at the top right.</li><li>Tap <b>Install app</b> or <b>Add to Home screen</b>.</li></ol><p class="note">On a computer, look for the install icon at the right end of the address bar.</p>';
+const isAndroid = () => /Android/i.test(navigator.userAgent);
+// In-app browsers (opened from another app's link) can't install web apps, but Chrome can
+const inAppBrowser = () => /; wv\)|FBAN|FBAV|Instagram|Line\/|Telegram|Snapchat|Claude/i.test(navigator.userAgent) || (isAndroid() && !/Chrome\/|SamsungBrowser|Firefox|EdgA|OPR/i.test(navigator.userAgent));
+const chromeIntent = () => `intent://${location.host}/?install=1#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(location.origin + '/?install=1')};end`;
+async function doInstall(){ if (!installEvt) return false; installEvt.prompt(); const r = await installEvt.userChoice.catch(() => null); if (r?.outcome === 'accepted') { installEvt = null; $('appdlg').close(); } return true; }
+function appDialog(){
+  if (installEvt) $('appbody').innerHTML = '<p>Add Kotatsu Club to your home screen. It opens like a normal app.</p><button class="btn" type="button" id="appInstall">Install the app</button>';
+  else if (isIOS()) $('appbody').innerHTML = '<ol class="steps"><li>Open this site in <b>Safari</b>.</li><li>Tap the <b>Share</b> button (square with an arrow).</li><li>Tap <b>Add to Home Screen</b>, then <b>Add</b>.</li></ol>';
+  else if (isAndroid() && inAppBrowser()) $('appbody').innerHTML = '<p>This page is open inside another app, which can’t install apps. Open it in Chrome and the install button appears straight away.</p><a class="btn" href="' + esc(chromeIntent()) + '">Open in Chrome</a>';
+  else if (isAndroid()) $('appbody').innerHTML = '<p>Tap <b>⋮</b> at the top right, then <b>Install app</b> (or <b>Add to Home screen</b>).</p><p class="note">If you already installed it, look for Kotatsu Club on your home screen.</p>';
+  else $('appbody').innerHTML = '<p>Click the install icon at the right end of the address bar, or open the browser menu and choose <b>Install Kotatsu Club</b>.</p>';
   try { $('appdlg').showModal(); } catch { $('appdlg').setAttribute('open', ''); }
-});
+}
+$('appBtn').addEventListener('click', async () => { if (await doInstall()) return; appDialog(); });
+$('appbody').addEventListener('click', e => { if (e.target.id === 'appInstall') doInstall(); });
+// Arrived from "Open in Chrome": offer the install as soon as Chrome allows it
+if (/[?&]install=1/.test(location.search)) { history.replaceState(null, '', location.pathname + location.hash); addEventListener('beforeinstallprompt', () => setTimeout(appDialog, 300), { once: true }); }
 $('appclose').addEventListener('click', () => $('appdlg').close());
 $('appdlg').addEventListener('click', e => { if (e.target === $('appdlg')) $('appdlg').close(); });
 drawAppBtn();

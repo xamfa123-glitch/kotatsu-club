@@ -436,3 +436,9 @@ body::before{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;ba
 .howto li{display:flex;gap:12px;align-items:flex-start;padding:14px;border-radius:14px;background:rgba(18,18,28,.55);border:1px solid var(--line);color:var(--soft)}
 .howto li b{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--pink);color:var(--bg);font:400 15px 'Dela Gothic One',sans-serif}
 .howto strong{color:var(--ink)}
+.evbtns{display:flex;flex-wrap:wrap;gap:8px}
+.hostlinks{border:1px dashed var(--field);border-radius:12px;padding:10px 12px}
+.hostlinks summary{cursor:pointer;font-weight:700;color:var(--sky)}
+.hostlinks form{padding:10px 0 0;gap:10px}
+@keyframes syncflash{0%{box-shadow:0 0 0 3px var(--pink)}100%{box-shadow:0 0 0 0 transparent}}
+.sync.flash{animation:syncflash 1.6s ease-out}
