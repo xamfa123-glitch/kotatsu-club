@@ -442,3 +442,4 @@ body::before{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;ba
 .hostlinks form{padding:10px 0 0;gap:10px}
 @keyframes syncflash{0%{box-shadow:0 0 0 3px var(--pink)}100%{box-shadow:0 0 0 0 transparent}}
 .sync.flash{animation:syncflash 1.6s ease-out}
+header .here{margin-top:0}@media(max-width:700px){header #here{display:none!important}}
