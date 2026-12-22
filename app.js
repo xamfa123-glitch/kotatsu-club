@@ -7,6 +7,8 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const okHttps = s => /^https:\/\/[^\s"'<>]+$/.test(String(s || ''));
 const keyOk = k => /^[A-Za-z0-9-]{1,40}$/.test(String(k));
 const ms = t => new Date(t).getTime();
+// Lean mode: while the club is small, Membership, supporters, polls, ideas, badges, the fan theater and extra chat rooms are hidden (data is kept). Remove class="lean" from <body> to bring them back.
+const LEAN = document.body.classList.contains('lean');
 
 // AniList: straight from the browser, or through the club's own relay when that is blocked
 let alDirectBad = false;
@@ -34,7 +36,7 @@ const ROOMS = [
   { id: 'recs', name: 'recommendations', topic: 'Ask for a show, give a show. Tell people why.' },
   { id: 'spoilers', name: 'spoilers', topic: 'Anything goes here. Name the show and episode first.' },
   { id: 'members', name: 'members', topic: 'For club members. Thanks for keeping the kotatsu warm!' }
-];
+].filter(r => !LEAN || r.id === 'general');
 // A conversation starter for #general, a new one every day
 const QOTD = ['What was the first anime you ever loved?', 'Which opening song lives in your head rent free?', 'Sub or dub, and why?', 'Which anime would you show someone who has never watched one?', 'Best anime food you wish you could eat?', 'Which side character deserves their own show?', 'What are you watching this week?', 'Which anime made you cry the most?', 'Best fight scene you have ever seen?', 'Which anime world would you live in?', 'Underrated show everyone should try?', 'What is your comfort rewatch?', 'Manga first or anime first?', 'Which villain was actually right?', 'Best anime of this season so far?', 'Which ending hurt the most?', 'Pick a show for the next Friday party and sell it in one line.', 'What genre do you never watch, and should we change your mind?', 'Which anime has the best soundtrack?', 'Your top three of all time, go!', 'Which studio never misses for you?', 'What anime got you through a hard time?', 'Short series or long series?', 'Which isekai is actually worth it?', 'Best movie-length anime?', 'Which character would be your best friend?', 'What show did you drop and then come back to?', 'Which anime has the coziest vibe?'];
 const qotd = () => QOTD[Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5) % QOTD.length];
@@ -87,7 +89,7 @@ function fail(err){
 const VIEWS = ['watch', 'chat', 'shelf', 'club', 'membership', 'me', 'owner'];
 const ALIAS = { theater: 'watch', talk: 'chat', members: 'me', support: 'membership', join: 'membership', rules: 'me', top: 'watch' };
 function showView(v){
-  if (!VIEWS.includes(v) || (v === 'owner' && !S.owner)) v = 'watch';
+  if (!VIEWS.includes(v) || (v === 'owner' && !S.owner) || (LEAN && v === 'membership')) v = 'watch';
   curView = v;
   for (const el of document.querySelectorAll('[data-view]')) el.hidden = el.dataset.view !== v;
   for (const a of document.querySelectorAll('[data-tab]')) { if (a.dataset.tab === v) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
@@ -212,13 +214,23 @@ function drawShelf(){
   if (!S.loaded) { $('list').innerHTML = `<li class="empty">${sb ? 'Loading the library…' : 'The library isn’t connected yet.'}</li>`; return; }
   if (all.length && !rows.length) { $('list').innerHTML = '<li class="empty">Nothing in the library matches that.</li>'; return; }
   if (!rows.length) { $('list').innerHTML = '<li class="empty">The library is empty. Press “＋ Add anime” and put the first one on the shelf.</li>'; return; }
-  $('list').innerHTML = rows.map(a => `<li data-row="${esc(a.id)}"${a.id === S.picked ? ' class="pick"' : ''}><button class="tile" type="button" data-open="${esc(a.id)}"><span class="cv">${coverOk(a.cover_url) ? `<img alt="" src="${esc(a.cover_url)}" loading="lazy">` : `<span class="ph" aria-hidden="true" style="background:${col(a.title)}">${esc(a.title[0].toUpperCase())}</span>`}${Number.isFinite(a.score) ? `<span class="sc">★ ${(a.score / 10).toFixed(1)}</span>` : ''}<span class="st ${ST[a.status] || ''}">${esc(a.status)}</span></span><b>${esc(a.title)}</b><small>♥ ${a.n}${a.liked ? ' · you liked it' : ''}</small></button></li>`).join('');
+  $('list').innerHTML = rows.map(a => `<li data-row="${esc(a.id)}"${a.id === S.picked ? ' class="pick"' : ''}><button class="tile" type="button" data-open="${esc(a.id)}"><span class="cv">${coverOk(a.cover_url) ? `<img alt="" src="${esc(a.cover_url)}" loading="lazy">` : `<span class="ph" aria-hidden="true" style="background:${col(a.title)}">${esc(a.title[0].toUpperCase())}</span>`}${Number.isFinite(a.score) ? `<span class="sc">★ ${(a.score / 10).toFixed(1)}</span>` : ''}</span><b>${esc(a.title)}</b><small>♥ ${a.n}${a.liked ? ' · you liked it' : ''}</small></button></li>`).join('');
   if ($('adlg').open && S.openId) drawDetail(S.openId);
+}
+const OFF = {};
+function detailOfficial(a){
+  const id = a.anilist_id; if (!Number.isInteger(id)) return '';
+  if (OFF[id] === undefined) {
+    OFF[id] = null;
+    al('query($id:Int){Media(id:$id){externalLinks{site url type language}}}', { id }).then(d => { OFF[id] = d?.Media?.externalLinks || []; if ($('adlg').open && S.openId) drawDetail(S.openId); });
+    return '<span class="note">Looking up official sites…</span>';
+  }
+  return OFF[id] ? (officialLinks({ externalLinks: OFF[id] }) || '<span class="note">AniList lists no official streaming site for this one.</span>') : '';
 }
 function drawDetail(id){
   const a = shelfRows().find(x => x.id === id); if (!a) { $('adlg').close(); return; }
   const t = encodeURIComponent(a.title), mineRow = S.me && (a.user_id === S.me || S.owner);
-  $('abody').innerHTML = `<div class="adet">${coverOk(a.cover_url) ? `<img alt="${esc(a.title)} cover" src="${esc(a.cover_url)}">` : `<div class="ph" aria-hidden="true" style="background:${col(a.title)}">${esc(a.title[0].toUpperCase())}</div>`}<div class="info"><h3>${esc(a.title)}</h3>${aniLine(a)}${a.why ? `<span class="why">“${esc(a.why)}”</span>` : ''}<span class="note">${esc(a.genre)} · ${esc(a.status)} · added by <button class="nm" type="button" data-prof="${esc(a.user_id)}" style="font-size:inherit">${esc(nameOf(a.user_id))}</button></span>${watchLinks(t)}${listBlock(a)}${epBlock(a.anilist_id, a.title)}<div class="acts"><button class="like" type="button" data-like="${esc(a.id)}" aria-pressed="${a.liked}" aria-label="${a.liked ? 'Unlike' : 'Like'} ${esc(a.title)}"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" fill="${a.liked ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>${a.n}</button>${mineRow ? `<button class="del" type="button" data-rm="${esc(a.id)}">Remove from library</button>` : S.me ? `<button class="rep" type="button" data-report="anime:${esc(a.id)}" data-what="${esc('Library entry: ' + a.title)}">Report</button>` : ''}</div></div></div>`;
+  $('abody').innerHTML = `<div class="adet">${coverOk(a.cover_url) ? `<img alt="${esc(a.title)} cover" src="${esc(a.cover_url)}">` : `<div class="ph" aria-hidden="true" style="background:${col(a.title)}">${esc(a.title[0].toUpperCase())}</div>`}<div class="info"><h3>${esc(a.title)}</h3>${aniLine(a)}${a.why ? `<span class="why">“${esc(a.why)}”</span>` : ''}<span class="note">${esc(a.genre)} · ${esc(a.status)} · added by <button class="nm" type="button" data-prof="${esc(a.user_id)}" style="font-size:inherit">${esc(nameOf(a.user_id))}</button></span>${detailOfficial(a)}${watchLinks(t)}${listBlock(a)}${epBlock(a.anilist_id, a.title)}<div class="acts"><button class="like" type="button" data-like="${esc(a.id)}" aria-pressed="${a.liked}" aria-label="${a.liked ? 'Unlike' : 'Like'} ${esc(a.title)}"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" fill="${a.liked ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>${a.n}</button>${mineRow ? `<button class="del" type="button" data-rm="${esc(a.id)}">Remove from library</button>` : S.me ? `<button class="rep" type="button" data-report="anime:${esc(a.id)}" data-what="${esc('Library entry: ' + a.title)}">Report</button>` : ''}</div></div></div>`;
 }
 for (const id of ['sq', 'sg', 'ss', 'sst']) $(id).addEventListener('input', drawShelf);
 $('list').addEventListener('click', e => {
@@ -256,7 +268,7 @@ const toEntry = m => ({
   genre: pickGenre(m.genres)
 });
 async function anilistSearch(q, n = 12){
-  const query = 'query($q:String,$n:Int){Page(perPage:$n){media(search:$q,type:ANIME,isAdult:false,sort:SEARCH_MATCH){id title{english romaji} coverImage{extraLarge large} averageScore episodes seasonYear genres}}}';
+  const query = 'query($q:String,$n:Int){Page(perPage:$n){media(search:$q,type:ANIME,isAdult:false,genre_not_in:["Ecchi","Hentai"],tagCategory_not_in:["Sexual Content"],tag_not_in:["Nudity","Large Breasts"],sort:SEARCH_MATCH){id title{english romaji} coverImage{extraLarge large} averageScore episodes seasonYear genres}}}';
   try {
     return ((await al(query, { q, n }))?.Page?.media || []).map(toEntry).filter(x => x.title);
   } catch { return []; }
@@ -371,11 +383,14 @@ $('pdlg').addEventListener('click', e => { if (e.target === $('pdlg')) $('pdlg')
 
 const hasProfile = id => { const p = S.profiles[id]; return !!p && !!(p.fav || p.bio || p.watching || p.genre || (p.updated_at && p.created_at && ms(p.updated_at) - ms(p.created_at) > 2000)); };
 function drawMine(){
+  $('meOut').hidden = !!S.me || !S.loaded; if (!S.me) { $('profForm').hidden = true; $('myCard').hidden = true; return; }
   const show = !!S.me && S.loaded && hasProfile(S.me) && !S.editing;
   $('myCard').hidden = !show; $('profForm').hidden = show;
   $('profCancel').hidden = !(S.me && hasProfile(S.me));
   if (show) $('myCardBody').innerHTML = card(S.me);
 }
+$('meJoin').addEventListener('click', () => openAuth('up'));
+$('meIn').addEventListener('click', () => openAuth('in'));
 $('editProf').addEventListener('click', () => { S.editing = true; S.profFilled = false; fillForm(); drawMine(); $('pnick').focus(); });
 $('profCancel').addEventListener('click', () => { S.editing = false; drawMine(); });
 $('signOutBtn2').addEventListener('click', async () => { await sb.auth.signOut(); });
@@ -819,7 +834,7 @@ function startLobby(){
 }
 
 // ---------- free legal watching ----------
-const watchLinks = t => `<span class="ww"><b>Free, legal:</b><a href="https://www.crunchyroll.com/search?q=${t}" target="_blank" rel="noopener">Crunchyroll</a><a href="https://tubitv.com/search/${t}" target="_blank" rel="noopener">Tubi</a><a href="https://www.youtube.com/results?search_query=${t}%20official%20episode" target="_blank" rel="noopener">YouTube</a><b>Paid:</b><a href="https://www.netflix.com/search?q=${t}" target="_blank" rel="noopener">Netflix</a><a href="https://www.justwatch.com/us/search?q=${t}" target="_blank" rel="noopener">Where to stream</a></span>`;
+const watchLinks = t => `<span class="ww"><b>Search for it on:</b><a href="https://www.crunchyroll.com/search?q=${t}" target="_blank" rel="noopener">Crunchyroll</a><a href="https://tubitv.com/search/${t}" target="_blank" rel="noopener">Tubi</a><a href="https://www.youtube.com/results?search_query=${t}%20official%20episode" target="_blank" rel="noopener">YouTube</a><a href="https://www.netflix.com/search?q=${t}" target="_blank" rel="noopener">Netflix</a><a href="https://www.justwatch.com/us/search?q=${t}" target="_blank" rel="noopener">Where to stream</a></span>`;
 const YTID = /^[A-Za-z0-9_-]{11}$/;
 const ytFrom = u => { const m = /(?:[?&]v=|youtu\.be\/|\/embed\/|\/shorts\/|\/live\/)([A-Za-z0-9_-]{11})/.exec(u || ''); return m ? m[1] : YTID.test(u || '') ? u : ''; };
 function epBlock(aid, title){
@@ -890,7 +905,7 @@ const BADGES = [
   ['🗳️', 'Voter', 'Voted in a poll or Pick of the week', id => S.pvotes.some(v => v.user_id === id) || S.wvotes.some(v => v.user_id === id)]
 ];
 const badgesOf = id => BADGES.filter(b => { try { return b[3](id); } catch { return false; } });
-const badgeHtml = id => { const bs = badgesOf(id); return bs.length ? `<p class="badges">${bs.map(b => `<span class="bdg" title="${esc(b[2])}">${b[0]} ${esc(b[1])}</span>`).join('')}</p>` : ''; };
+const badgeHtml = id => { if (LEAN) return ''; const bs = badgesOf(id); return bs.length ? `<p class="badges">${bs.map(b => `<span class="bdg" title="${esc(b[2])}">${b[0]} ${esc(b[1])}</span>`).join('')}</p>` : ''; };
 
 // ---------- chat replies and @mentions ----------
 const myNick = () => (prof(S.me).nick || '').trim();
@@ -977,7 +992,7 @@ function drawPick(){
   const opts = [...S.anime].sort((a, b) => a.title.localeCompare(b.title)).map(a => `<option value="${esc(a.id)}"${my?.anime_id === a.id ? ' selected' : ''}>${esc(a.title)}</option>`).join('');
   const max = t[0]?.n || 1;
   $('pickBox').innerHTML = `${lw ? `<div class="winner">${coverOk(lw.a.cover_url) ? `<img src="${esc(lw.a.cover_url)}" alt="">` : ''}<div><span class="note">Last week’s pick</span><b>${esc(lw.a.title)}</b><span class="note">${lw.n} vote${lw.n === 1 ? '' : 's'}</span></div></div>` : ''}
-  <p class="note">Vote for the anime everyone should watch this week. The winner is the show at <b>Friday Night Anime</b> (Fridays 20:00 Vilnius time). Voting resets every Monday. <a href="#membership">Members’</a> votes count double.</p>
+  <p class="note">Vote for the anime everyone should watch this week. The winner is the show at <b>Friday Night Anime</b> (Fridays 20:00 Vilnius time). Voting resets every Monday.${LEAN ? '' : ' <a href="#membership">Members’</a> votes count double.'}</p>
   ${S.me ? `<form id="pickForm" class="inl"><label class="sr" for="pickSel">Your pick</label><select id="pickSel"><option value="">Choose an anime</option>${opts}</select><button class="btn sm sky">${my ? 'Change vote' : 'Vote'}</button></form>` : '<p class="note">Sign in to vote.</p>'}
   <ol class="bars">${t.slice(0, 8).map(x => `<li><span class="lbl">${esc(x.a.title)}</span><span class="bar"><i style="width:${Math.round(x.n / max * 100)}%"></i></span><b title="points">${x.n}</b></li>`).join('') || '<li class="note">No votes yet this week. Be the first!</li>'}</ol>`;
 }
@@ -990,7 +1005,7 @@ document.addEventListener('submit', async e => {
 
 let AIR = null, airDay = 0;
 async function loadAiring(){
-  const now = Math.floor(Date.now() / 1000), q = 'query($a:Int,$b:Int,$p:Int){Page(page:$p,perPage:50){pageInfo{hasNextPage} airingSchedules(airingAt_greater:$a,airingAt_lesser:$b,sort:TIME){airingAt episode media{id isAdult popularity countryOfOrigin title{english romaji} coverImage{large}}}}}';
+  const now = Math.floor(Date.now() / 1000), q = 'query($a:Int,$b:Int,$p:Int){Page(page:$p,perPage:50){pageInfo{hasNextPage} airingSchedules(airingAt_greater:$a,airingAt_lesser:$b,sort:TIME){airingAt episode media{id isAdult popularity countryOfOrigin genres title{english romaji} coverImage{large}}}}}';
   const out = [];
   try {
     for (let p = 1; p <= 6; p++) {
@@ -998,7 +1013,7 @@ async function loadAiring(){
       out.push(...d.airingSchedules); if (!d.pageInfo?.hasNextPage) break;
     }
   } catch (err) { console.warn(err); }
-  AIR = out.filter(s => s.media && !s.media.isAdult && s.media.countryOfOrigin === 'JP' && (s.media.popularity || 0) > 8000);
+  AIR = out.filter(s => s.media && !s.media.isAdult && !(s.media.genres || []).some(g => g === 'Ecchi' || g === 'Hentai') && s.media.countryOfOrigin === 'JP' && (s.media.popularity || 0) > 8000);
   drawAiring();
 }
 function drawAiring(){
@@ -1201,6 +1216,8 @@ async function onSession(session){
 
 // ---------- Free to start: official free manga chapters and anime episodes ----------
 // Links come from AniList's list of official sites for each title. Nothing here is hosted by the club.
+// Only English (or language-neutral) official pages, e.g. not WEBTOON's Thai edition
+const engLink = l => okHttps(l.url) && (!l.language || l.language === 'English') && !/webtoons\.com\/(?!en\/)[a-z]{2}(-[a-z]+)?\//i.test(l.url);
 const FREE = {}; let freeType = 'MANGA', freeMore = false;
 const FREE_SITES = { MANGA: ['MANGA Plus', 'WEBTOON', 'K MANGA'], ANIME: ['YouTube', 'Tubi TV'] };
 const FREE_NOTE = {
@@ -1213,12 +1230,12 @@ async function loadFree(type){
   $('fnote').textContent = FREE_NOTE[type];
   if (!FREE[type]) {
     $('fgrid').innerHTML = `<li class="empty">Finding free ${type === 'MANGA' ? 'reads' : 'episodes'}…</li>`;
-    const q = 'query($t:MediaType,$p:Int){Page(page:$p,perPage:50){media(type:$t,sort:POPULARITY_DESC,isAdult:false){id title{english romaji} coverImage{large} externalLinks{site url}}}}';
+    const q = 'query($t:MediaType,$p:Int){Page(page:$p,perPage:50){media(type:$t,sort:POPULARITY_DESC,isAdult:false,genre_not_in:["Ecchi","Hentai"],tagCategory_not_in:["Sexual Content"],tag_not_in:["Nudity","Large Breasts"]){id title{english romaji} coverImage{large} externalLinks{site url language}}}}';
     const pages = await Promise.all([1, 2, 3].map(p => al(q, { t: type, p })));
     const out = [], seen = new Set();
     for (const d of pages) for (const m of d?.Page?.media || []) {
       const name = m.title?.english || m.title?.romaji; if (!name || seen.has(m.id)) continue;
-      const link = FREE_SITES[type].map(site => (m.externalLinks || []).find(l => l.site === site && okHttps(l.url))).find(Boolean);
+      const link = FREE_SITES[type].map(site => (m.externalLinks || []).find(l => l.site === site && engLink(l))).find(Boolean);
       if (!link || !coverOk(m.coverImage?.large)) continue;
       seen.add(m.id); out.push({ name, cover: m.coverImage.large, site: link.site === 'Tubi TV' ? 'Tubi' : link.site, url: link.url });
     }
@@ -1243,7 +1260,7 @@ async function loadGallery(type){
   for (const b of $('gtabs').querySelectorAll('[data-g]')) b.setAttribute('aria-selected', b.dataset.g === type);
   if (!GAL[type]) {
     $('ggrid').innerHTML = '<li class="empty">Loading artwork…</li>';
-    const query = 'query($t:MediaType){Page(perPage:30){media(type:$t,sort:TRENDING_DESC,isAdult:false){id title{english romaji native} coverImage{extraLarge large color} bannerImage description(asHtml:false) genres averageScore episodes chapters seasonYear startDate{year} format externalLinks{site url type}}}}';
+    const query = 'query($t:MediaType){Page(perPage:30){media(type:$t,sort:TRENDING_DESC,isAdult:false,genre_not_in:["Ecchi","Hentai"],tagCategory_not_in:["Sexual Content"],tag_not_in:["Nudity","Large Breasts"]){id title{english romaji native} coverImage{extraLarge large color} bannerImage description(asHtml:false) genres averageScore episodes chapters seasonYear startDate{year} format externalLinks{site url type language}}}}';
     try {
       const d = await al(query, { t: type });
       GAL[type] = d ? (d.Page?.media || []).filter(m => Number.isInteger(m.id)) : null;
@@ -1258,7 +1275,7 @@ async function loadGallery(type){
 }
 const FREE_ALL = ['MANGA Plus', 'WEBTOON', 'K MANGA', 'YouTube', 'Tubi TV'];
 function officialLinks(m){
-  const ls = (m.externalLinks || []).filter(l => l.type === 'STREAMING' && okHttps(l.url)).slice(0, 8);
+  const ls = (m.externalLinks || []).filter(l => l.type === 'STREAMING' && engLink(l)).slice(0, 8);
   if (!ls.length) return '';
   return `<span class="ww"><b>Official:</b>${ls.map(l => `<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.site)}${FREE_ALL.includes(l.site) ? ' (free)' : ''}</a>`).join('')}</span>`;
 }
@@ -1300,7 +1317,7 @@ $('artdlg').addEventListener('click', async e => {
 // ---------- start ----------
 // Background: a faded wall of trending anime and manga covers (official art from AniList)
 async function drawBgArt(){
-  const q = 'query($t:MediaType){Page(perPage:40){media(type:$t,sort:TRENDING_DESC,isAdult:false){coverImage{medium large}}}}';
+  const q = 'query($t:MediaType){Page(perPage:40){media(type:$t,sort:TRENDING_DESC,isAdult:false,genre_not_in:["Ecchi","Hentai"],tagCategory_not_in:["Sexual Content"],tag_not_in:["Nudity","Large Breasts"]){coverImage{medium large}}}}';
   const [an, mg] = await Promise.all([al(q, { t: 'ANIME' }), al(q, { t: 'MANGA' })]);
   const pick = d => (d?.Page?.media || []).map(m => m.coverImage?.large || m.coverImage?.medium).filter(coverOk);
   const A = pick(an), M = pick(mg), mix = [];

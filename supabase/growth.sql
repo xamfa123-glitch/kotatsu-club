@@ -62,7 +62,7 @@ begin
     if pick is null then
       -- no votes yet: the most liked show in the library
       select a.id into pick from public.anime a left join public.likes l on l.anime_id = a.id
-      group by a.id order by count(l.*) desc, a.created_at limit 1;
+      group by a.id order by count(l.*) desc, max(a.score) desc nulls last, a.created_at limit 1;
     end if;
     if pick is null then return null; end if;
     insert into public.events (title, start_at, user_id, anime_id, note, weekly)

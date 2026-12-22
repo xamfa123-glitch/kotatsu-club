@@ -28,7 +28,7 @@
 <link rel="stylesheet" href="fonts.css">
 <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body class="lean">
 <div id="bgart" aria-hidden="true"></div>
 <header><div class="wrap">
 <a class="logo" href="#watch"><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect x="3" y="12" width="28" height="10" rx="3" fill="none" stroke="#FF7A90" stroke-width="2.5"/><path d="M7 22v8M27 22v8M10 12c0-5 14-5 14 0" fill="none" stroke="#FF7A90" stroke-width="2.5" stroke-linecap="round"/></svg><span>Kotatsu Club</span></a>
@@ -38,7 +38,7 @@
 <a href="#chat" data-tab="chat"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>Chat</span><b class="badge" id="chatBadge" hidden></b></a>
 <a href="#shelf" data-tab="shelf"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4v16M10 4v16M15 5l4 15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg><span>Library</span></a>
 <a href="#club" data-tab="club"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.3 6.8 19.1l1-5.8L3.5 9.2l5.9-.8z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>Club</span></a>
-<a href="#membership" data-tab="membership"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9l4 3 4-6 4 6 4-3-2 10H6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>Membership</span></a>
+<a href="#membership" data-tab="membership" class="ff"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9l4 3 4-6 4 6 4-3-2 10H6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>Membership</span></a>
 <a href="#me" data-tab="me"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Me</span></a>
 <a href="#owner" data-tab="owner" id="ownerTab" hidden><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>Owner</span></a>
 </nav>
@@ -59,11 +59,15 @@
 <section id="theater" class="wrap theater view" data-view="watch" aria-label="Watch">
 <div class="hero1" id="hero">
 <div class="hcopy" id="heroCopy">
-<h1>Watch anime together, not alone.</h1>
-<p class="lead">Join watch parties, share your list and find your next favourite show. Free to join.</p>
+<h1>Anime night with friends, every Friday.</h1>
+<p class="lead">Vote for the show, then meet here at 20:00 (Vilnius time). Everyone presses play on their own Crunchyroll or Netflix when the club clock starts, and we chat as it plays. Free to join.</p>
 <div class="hbtns"><button class="btn" type="button" id="joinBtn">Join free</button><button class="btn ghost" type="button" id="nextBtn" hidden>See the next party</button></div>
-<p class="note">Everyone watches on their own Crunchyroll or Netflix. The host’s clock keeps you in sync.</p>
 </div>
+<ol class="howto" aria-label="How a party works">
+<li><b>1</b><span><strong>Vote</strong> for this week’s show in the Club tab.</span></li>
+<li><b>2</b><span><strong>Say you’re in</strong> so others know you’re coming.</span></li>
+<li><b>3</b><span><strong>At 20:00</strong> the clock starts. Press play on your own service and chat along.</span></li>
+</ol>
 <div class="friwrap" id="friWrap" hidden><button class="fri" type="button" id="friCard"></button><p class="note" id="friVote">The show is this week’s Pick of the week. <a href="#club">Vote for it in Club</a>.</p></div>
 </div>
 <div class="parties" id="parties">
@@ -93,10 +97,10 @@
 <ul class="ggrid" id="ggrid"><li class="empty">Loading artwork…</li></ul>
 <p class="note">Official cover art, live from <a href="https://anilist.co" target="_blank" rel="noopener">AniList</a>. Tap a picture to see it big and read about the show.</p>
 </div>
-<h2 style="margin-top:36px">Fan theater</h2>
-<p class="note" style="margin:6px 0 0">Anime made by members of the club. For everything else, the shelf links you to official streaming sites.</p>
-<div class="card" id="noVids" style="margin-top:16px;padding:20px" hidden><b>No videos yet.</b> <span class="note">Made your own animation? Share it below and it shows up here after a quick check.</span></div>
-<div class="thgrid" id="thgrid">
+<h2 class="ff" style="margin-top:36px">Fan theater</h2>
+<p class="note ff" style="margin:6px 0 0">Anime made by members of the club. For everything else, the shelf links you to official streaming sites.</p>
+<div class="card ff" id="noVids" style="margin-top:16px;padding:20px" hidden><b>No videos yet.</b> <span class="note">Made your own animation? Share it below and it shows up here after a quick check.</span></div>
+<div class="thgrid ff" id="thgrid">
 <div class="card screen">
 <div class="screenwrap"><video id="player" controls playsinline preload="metadata"></video><div id="floaty" aria-hidden="true"></div></div>
 <div class="nowp"><b id="nowTitle">Shadow Gate · Episode 1</b><span class="note" id="nowSub"></span></div>
@@ -108,7 +112,7 @@
 </div>
 <ul class="plist" id="plist"></ul>
 </div>
-<details class="card more" id="upMore"><summary>＋ Share your own anime <span class="chip creator">Members</span></summary>
+<details class="card more ff" id="upMore"><summary>＋ Share your own anime <span class="chip creator">Members</span></summary>
 <div class="subbox" id="subBox">
 <div><span class="chip creator" style="margin:0">Members</span><h3 style="margin:8px 0 4px">Share your anime with the club</h3>
 <p class="note" style="margin:0">Uploading your own animations is part of the €2/month membership, along with a few other extras.</p></div>
@@ -149,7 +153,7 @@
 <div class="shelftools"><label class="sr" for="sq">Search the library</label><input id="sq" type="search" placeholder="Search the library" autocomplete="off">
 <label class="sr" for="sst">Status</label><select id="sst"><option value="">Everything</option><option>Watching</option><option>Finished</option><option>Want to watch</option></select>
 <label class="sr" for="sg">Genre</label><select id="sg"><option value="">All genres</option><option>Action</option><option>Fantasy</option><option>Romance</option><option>Slice of life</option><option>Sci-fi</option><option>Comedy</option><option>Horror</option><option>Sports</option><option>Mystery</option></select>
-<label class="sr" for="ss">Sort</label><select id="ss"><option value="liked">Most liked</option><option value="new">Newest</option><option value="score">Best rated</option><option value="az">A to Z</option></select></div>
+<label class="sr" for="ss">Sort</label><select id="ss"><option value="score" selected>Best rated</option><option value="liked">Most liked</option><option value="new">Newest</option><option value="az">A to Z</option></select></div>
 <ul id="list" class="lib"><li class="empty">Loading the library…</li></ul>
 </div>
 <details class="card more" id="addMore"><summary>＋ Add an anime</summary>
@@ -171,21 +175,21 @@
 <div class="clubgrid">
 <section class="card" aria-labelledby="pickH"><h2 id="pickH">🏆 Pick of the week</h2><div id="pickBox"></div></section>
 <section class="card" aria-labelledby="airH"><h2 id="airH">📅 Airing this week</h2><div id="airBox"></div></section>
-<section class="card" aria-labelledby="pollH"><h2 id="pollH">🗳️ Polls</h2>
+<section class="card ff" aria-labelledby="pollH"><h2 id="pollH">🗳️ Polls</h2>
 <ul id="pollList" class="polls"></ul>
 <details class="more" id="pollMore"><summary>＋ Ask the club</summary>
 <form class="add" id="pollForm"><label for="pollQ">Question<input id="pollQ" maxlength="140" autocomplete="off" placeholder="Best opening of the season?"></label>
 <label for="pollO">Answers, one per line (2 to 6)<textarea id="pollO" rows="4" placeholder="Option 1&#10;Option 2"></textarea></label>
 <button class="btn sky">Post poll</button><p class="note">Polls stay open for 7 days.</p></form></details>
 </section>
-<section class="card" aria-labelledby="sugH"><h2 id="sugH">💡 Ideas for the club</h2>
+<section class="card ff" aria-labelledby="sugH"><h2 id="sugH">💡 Ideas for the club</h2>
 <p class="note">What should Kotatsu Club add next? Suggest it, upvote the ideas you like. The owner marks what’s planned and done.</p>
 <form class="add" id="sugForm"><label for="sugT">Your idea<input id="sugT" maxlength="100" autocomplete="off" placeholder="e.g. A manga reading club"></label>
 <label for="sugB">Details (optional)<textarea id="sugB" maxlength="500" rows="2" placeholder="How would it work?"></textarea></label>
 <button class="btn">Suggest it</button></form>
 <ul id="sugList" class="sugs"></ul>
 </section>
-<section class="card" aria-labelledby="bdgH"><h2 id="bdgH">🎖️ Badges</h2><p class="note">Earn badges by taking part. They show on your profile.</p><ul id="badgeInfo" class="binfo"></ul></section>
+<section class="card ff" aria-labelledby="bdgH"><h2 id="bdgH">🎖️ Badges</h2><p class="note">Earn badges by taking part. They show on your profile.</p><ul id="badgeInfo" class="binfo"></ul></section>
 </div>
 </div>
 
@@ -195,6 +199,7 @@
 <h2>Me</h2>
 <p class="note">Make the club yours: pick a nickname, a colour and show what you love.</p>
 <div class="memgrid">
+<div class="card add" id="meOut" hidden><h2>Your profile</h2><p class="note">Sign in or create a free account to pick a nickname and colour and show what you’re watching.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" type="button" id="meJoin">Create account</button><button class="btn ghost" type="button" id="meIn">Sign in</button></div></div>
 <div class="mine" id="myCard" hidden><div id="myCardBody"></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn sm" type="button" id="editProf">Edit profile</button><button class="btn ghost sm" type="button" id="signOutBtn2">Sign out</button></div><p style="margin:10px 0 0"><button class="btn ghost sm" type="button" id="pushBtn" hidden>Turn on notifications</button></p><p class="note" style="margin:8px 0 0">Tip: add Kotatsu Club to your home screen from your browser menu (“Add to Home screen” or “Install app”).</p></div>
 <form class="card add" id="profForm">
 <h2>My profile</h2>
@@ -298,7 +303,7 @@
 </div>
 </main>
 
-<footer>Kotatsu Club · anime data from <a href="https://anilist.co" target="_blank" rel="noopener">AniList</a> · <a href="#rules">House rules</a> · <a href="#membership">Membership</a> · <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms and refunds</a> · <a href="terms.html#contact">Contact</a></footer>
+<footer>Kotatsu Club · anime data from <a href="https://anilist.co" target="_blank" rel="noopener">AniList</a> · <a href="#rules">House rules</a> <span class="ff">· <a href="#membership">Membership</a></span> · <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms and refunds</a> · <a href="terms.html#contact">Contact</a></footer>
 
 <dialog id="authDlg" aria-label="Sign in"><form id="authForm">
 <h2>Join the table</h2>

@@ -430,3 +430,9 @@ body::before{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;ba
 @media(prefers-reduced-motion:reduce){#bgart{animation:none}}
 .fgrid .fsite{display:block;margin-top:2px;font-size:12px;font-weight:700;color:#9BE38F}
 .fgrid .fmore{grid-column:1/-1;display:flex;justify-content:center}
+/* lean mode: features hidden while the club is small */
+.lean .ff{display:none!important}
+.howto{order:3;flex-basis:100%;list-style:none;margin:4px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.howto li{display:flex;gap:12px;align-items:flex-start;padding:14px;border-radius:14px;background:rgba(18,18,28,.55);border:1px solid var(--line);color:var(--soft)}
+.howto li b{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--pink);color:var(--bg);font:400 15px 'Dela Gothic One',sans-serif}
+.howto strong{color:var(--ink)}
