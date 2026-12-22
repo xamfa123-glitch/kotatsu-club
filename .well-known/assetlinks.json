@@ -1,0 +1,10 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "top.kotatsuclub.app",
+    "sha256_cert_fingerprints": [
+      "9D:8B:88:14:24:C2:9C:F6:FC:5A:A0:9F:60:7D:30:E5:CC:2E:21:67:23:C3:1B:02:62:32:80:FF:2E:DE:4C:B9"
+    ]
+  }
+}]
