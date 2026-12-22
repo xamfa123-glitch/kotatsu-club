@@ -12,6 +12,9 @@ create table if not exists public.subscriptions (
 alter table public.subscriptions enable row level security;
 drop policy if exists kc_subs_read on public.subscriptions;
 create policy kc_subs_read on public.subscriptions for select using (true);
+-- the site only needs who is a member; Stripe ids stay private (webhook only)
+revoke select on public.subscriptions from anon, authenticated;
+grant select (user_id, status, current_period_end) on public.subscriptions to anon, authenticated;
 -- no insert/update/delete policies: only the webhook (service role) writes here.
 
 create or replace function public.is_subscriber(uid uuid) returns boolean

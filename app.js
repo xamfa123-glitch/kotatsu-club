@@ -72,7 +72,9 @@ const CCHIP = '<span class="chip creator">Member</span>';
 const nameOf = id => prof(id).nick || (id === S.me ? 'You' : 'Fan');
 const colOf = id => { const c = prof(id).color; return (PAL.includes(c) || (perks(id) && PAL2.includes(c))) ? c : col(id); };
 const setStatus = t => { $('status').textContent = t || ''; };
-const fmtTime = t => { const d = new Date(t), today = new Date().toDateString() === d.toDateString(); return (today ? '' : d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ' ') + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); };
+// Dates are always in English, like the rest of the site: "Fri 25 Dec, 20:00"
+const fmtDate = (t, tz) => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: tz }).formatToParts(new Date(t)).map(x => [x.type, x.value])); return `${p.weekday} ${p.day} ${p.month}, ${p.hour}:${p.minute}`; };
+const fmtTime = t => { const d = new Date(t), today = new Date().toDateString() === d.toDateString(); return (today ? '' : d.toLocaleDateString('en-GB', { month: 'short', day: 'numeric' }) + ' ') + d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); };
 const needSignIn = what => { if (S.me) return false; setStatus(`Sign in to ${what}.`); openAuth('in'); return true; };
 
 function fail(err){
@@ -111,7 +113,10 @@ function route(){
 addEventListener('hashchange', route);
 
 // ---------- chat ----------
-function unread(r){ const l = S.msgs[r]; if (!l) return 0; const t = seen[r] || 0; return t ? l.filter(m => ms(m.created_at) > t && m.user_id !== S.me).length : 0; }
+// Automatic "Watch party" posts disappear from chat once that party is over or cancelled
+const partyPost = /^🎉 Watch party: .*Join on the Watch tab!$/su;
+const stale = m => S.loaded && partyPost.test(m.body || '') && !S.events.some(ev => ev.user_id === m.user_id && evStart(ev) + 3 * 3600e3 > Date.now() && m.body.startsWith('🎉 Watch party: ' + ev.title));
+function unread(r){ const l = S.msgs[r]; if (!l) return 0; const t = seen[r] || 0; return t ? l.filter(m => ms(m.created_at) > t && m.user_id !== S.me && !stale(m)).length : 0; }
 function markSeen(){
   const l = S.msgs[S.room]; if (!l || curView !== 'chat') return;
   const last = l.length ? ms(l[l.length - 1].created_at) : Date.now();
@@ -132,8 +137,9 @@ function drawMsgs(){
   if (S.room === 'members' && !isMem(S.me)) { box.innerHTML = '<li class="empty lockroom"><b>★ #members is for club members</b><span>Members get this room, a badge, extra colours and a double vote on the Friday show, for €2/month.</span><a class="btn sm" href="#membership">See membership</a></li>'; return; }
   if (!list) { box.innerHTML = `<li class="empty">${sb ? 'Loading the chat…' : 'The chat isn’t connected yet.'}</li>`; return; }
   markSeen();
-  if (!list.length) { box.innerHTML = '<li class="empty">No messages yet. Say hi and start the conversation.</li>'; return; }
-  box.innerHTML = list.map(m => {
+  const shown = list.filter(m => !stale(m));
+  if (!shown.length) { box.innerHTML = '<li class="empty">No messages yet. Say hi and start the conversation.</li>'; return; }
+  box.innerHTML = shown.map(m => {
     const host = m.is_host, n = host ? 'Kotatsu Host' : nameOf(m.user_id), c = host ? '#FFD66B' : colOf(m.user_id);
     const canDel = S.me && (m.user_id === S.me || S.owner);
     const mine = mentionsMe(m) || (m.reply_to && Object.values(S.msgs).flat().some(x => x.id === m.reply_to && x.user_id === S.me && m.user_id !== S.me));
@@ -598,17 +604,22 @@ const upcoming = () => S.events.filter(ev => evWhat(ev) && evStart(ev) + 3 * 360
 function countdown(ev){
   const left = evStart(ev) - Date.now();
   if (left <= 0) return 'On now';
-  if (left > 864e5) return `in ${Math.ceil(left / 864e5)} days`;
+  if (left > 864e5) { // count calendar days, so a Friday party is "in 3 days" on Tuesday
+    const day = t => { const d = new Date(t); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()); };
+    const n = Math.round((day(evStart(ev)) - day(Date.now())) / 864e5);
+    return n > 1 ? `in ${n} days` : 'tomorrow';
+  }
   if (left > 36e5) return `in ${Math.floor(left / 36e5)} h ${Math.floor(left % 36e5 / 6e4)} min`;
   if (left > 6e4) return `in ${Math.ceil(left / 6e4)} min`;
   return `in ${Math.ceil(left / 1000)} s`;
 }
-const whenText = ev => new Date(evStart(ev)).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+const goingText = n => n ? `${n} going` : 'Be the first to join';
+const whenText = ev => fmtDate(evStart(ev));
 const coverHtml = (w, cls = '') => w.cover ? `<img alt="" src="${esc(w.cover)}" loading="lazy">` : `<span class="ph ${cls}" aria-hidden="true" style="background:${col(w.title)}">${esc(w.title[0].toUpperCase())}</span>`;
 function drawParties(){
   const list = upcoming();
   if (!S.loaded) { $('evlist').innerHTML = `<li class="note">${sb ? 'Loading parties…' : 'Parties show up once the club is connected.'}</li>`; return; }
-  $('evlist').innerHTML = list.length ? list.slice(0, 12).map(ev => { const w = evWhat(ev), going = S.rsvps.filter(r => r.event_id === ev.id).length; return `<li><button class="evcard${evLive(ev) ? ' live' : ''}" type="button" data-ev="${esc(ev.id)}">${coverHtml(w)}<span class="t"><b>${esc(ev.title)}${ev.weekly ? ' <span class="chip" style="margin:0 0 0 4px">Every Friday</span>' : ''}</b><span class="note">${esc(w.title)}${ev.note ? ' · ' + esc(ev.note) : ''}</span><span class="note">${esc(whenText(ev))} · ${going} going${ev.weekly ? '' : ' · host ' + esc(nameOf(ev.user_id))}</span><span class="cd">${esc(countdown(ev))}</span></span></button></li>`; }).join('') : '<li class="note">No parties planned yet. Host one!</li>';
+  $('evlist').innerHTML = list.length ? list.slice(0, 12).map(ev => { const w = evWhat(ev), going = S.rsvps.filter(r => r.event_id === ev.id).length; return `<li><button class="evcard${evLive(ev) ? ' live' : ''}" type="button" data-ev="${esc(ev.id)}">${coverHtml(w)}<span class="t"><b>${esc(ev.title)}${ev.weekly ? ' <span class="chip" style="margin:0 0 0 4px">Every Friday</span>' : ''}</b><span class="note">${esc(w.title)}${ev.note ? ' · ' + esc(ev.note) : ''}</span><span class="note">${esc(whenText(ev))} · ${goingText(going)}${ev.weekly ? '' : ' · host ' + esc(nameOf(ev.user_id))}</span><span class="cd">${esc(countdown(ev))}</span></span></button></li>`; }).join('') : '<li class="note">No parties planned yet. Host one!</li>';
   // what can be watched
   const cur = $('evShow').value;
   const lib = [...S.anime].sort((x, y) => x.title.localeCompare(y.title)), vids = allShows().filter(v => !v.pending);
@@ -619,6 +630,7 @@ function drawParties(){
 }
 // ---------- welcome section + the weekly Friday party ----------
 const nextParty = () => { const u = upcoming(); return u.find(ev => ev.weekly) || u[0]; };
+const isXmas = ev => /^\w+ 25 Dec,/.test(fmtDate(evStart(ev), 'Europe/Vilnius'));
 function drawHero(){
   $('heroCopy').hidden = !!S.me;
   const ev = S.loaded ? nextParty() : null;
@@ -626,8 +638,11 @@ function drawHero(){
   if (!ev) return;
   const w = evWhat(ev), going = S.rsvps.filter(r => r.event_id === ev.id).length, card = $('friCard');
   card.dataset.ev = ev.id; card.classList.toggle('live', evLive(ev));
-  card.innerHTML = `${coverHtml(w)}<span class="t"><span class="kick">${ev.weekly ? 'Every Friday · club watch party' : 'Next watch party'}</span><b>${esc(ev.title)}</b><span class="show">${esc(w.title)}${ev.note ? ' · ' + esc(ev.note) : ''}</span><span class="note">${esc(whenText(ev))} your time · ${going} going</span><span class="cd" id="friCd">${esc(countdown(ev))}</span><span class="go">${evLive(ev) ? 'Join now →' : 'Open the party room →'}</span></span>`;
+  card.innerHTML = `${coverHtml(w)}<span class="t"><span class="kick">${!ev.weekly ? 'Next watch party' : isXmas(ev) ? 'Christmas special · club watch party' : 'Every Friday · club watch party'}</span><b>${esc(ev.title)}</b><span class="show">${esc(w.title)}${ev.note ? ' · ' + esc(ev.note) : ''}</span><span class="note">${esc(whenText(ev))} your time · ${goingText(going)}</span><span class="cd" id="friCd">${esc(countdown(ev))}</span><span class="go">${evLive(ev) ? 'Join now →' : 'Open the party room →'}</span></span>`;
   $('friVote').hidden = !ev.weekly;
+  // only call it the club's pick when somebody actually voted
+  const voted = tally(isoWeek(new Date(evStart(ev))))[0]?.a.id === ev.anime_id;
+  $('friVote').innerHTML = voted ? 'The show is this week’s Pick of the week. <a href="#club">Vote in Club</a>.' : 'Host’s pick for now. <a href="#club">Vote in Club</a> to change the show.';
 }
 $('friCard').addEventListener('click', () => { const id = $('friCard').dataset.ev; if (id) openEvent(id); });
 $('nextBtn').addEventListener('click', () => { const id = $('friCard').dataset.ev; if (id) openEvent(id); });
@@ -642,7 +657,7 @@ function drawEvent(id){
   const how = w.kind === 'video'
     ? (live ? `<button class="btn sky" type="button" data-join="${esc(ev.id)}">▶ Join and play in sync</button>` : '<span class="note">It plays right here on the site. Come back when the countdown ends.</span>')
     : `${linksHtml(ev, t, live)}<div class="sync" id="evsync">${syncHtml(ev)}</div>`;
-  $('evbody').innerHTML = `<div class="evtop">${coverHtml(w)}<div class="info"><h3>${esc(ev.title)}</h3><span class="note">${esc(w.title)}${ev.note ? ' · ' + esc(ev.note) : ''}</span><span class="note">${esc(whenText(ev))} · hosted by <button class="nm" type="button" data-prof="${esc(ev.user_id)}" style="font-size:inherit">${esc(nameOf(ev.user_id))}</button></span><span class="bigcd${live ? ' live' : ''}" id="evcd">${esc(countdown(ev))}</span>${how}<span class="note">${going.length} going${going.length ? ': ' + going.slice(0, 8).map(r => esc(nameOf(r.user_id))).join(', ') + (going.length > 8 ? '…' : '') : ''}</span><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ${me ? 'ghost' : ''} sm" type="button" data-rsvp="${esc(ev.id)}" aria-pressed="${me}">${me ? 'Going ✓' : "I'm in"}</button><button class="btn ghost sm" type="button" data-share="${esc(ev.id)}">Copy invite link</button>${S.me && (ev.user_id === S.me || S.owner) ? `<button class="del" type="button" data-delev="${esc(ev.id)}">Cancel party</button>` : ''}</div></div></div>`;
+  $('evbody').innerHTML = `<div class="evtop">${coverHtml(w)}<div class="info"><h3>${esc(ev.title)}</h3><span class="note">${esc(w.title)}${ev.note ? ' · ' + esc(ev.note) : ''}</span><span class="note">${esc(whenText(ev))} · hosted by <button class="nm" type="button" data-prof="${esc(ev.user_id)}" style="font-size:inherit">${esc(nameOf(ev.user_id))}</button></span><span class="bigcd${live ? ' live' : ''}" id="evcd">${esc(countdown(ev))}</span>${how}<span class="note">${goingText(going.length)}${going.length ? ': ' + going.slice(0, 8).map(r => esc(nameOf(r.user_id))).join(', ') + (going.length > 8 ? '…' : '') : ''}</span><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ${me ? 'ghost' : ''} sm" type="button" data-rsvp="${esc(ev.id)}" aria-pressed="${me}">${me ? 'Going ✓' : "I'm in"}</button><button class="btn ghost sm" type="button" data-share="${esc(ev.id)}">Copy invite link</button>${S.me && (ev.user_id === S.me || S.owner) ? `<button class="del" type="button" data-delev="${esc(ev.id)}">Cancel party</button>` : ''}</div></div></div>`;
   const k = 'p-' + ev.id, cs = S.vcomments.filter(c => c.video_key === k).slice(-100), box = $('evmsgs');
   const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
   box.innerHTML = cs.length ? cs.map(c => `<li><div class="av" aria-hidden="true" style="background:${colOf(c.user_id)};width:26px;height:26px;font-size:12px">${esc(nameOf(c.user_id)[0].toUpperCase())}</div><div><b>${esc(nameOf(c.user_id))}</b> ${esc(c.body)}</div></li>`).join('') : '<li class="note">No messages yet. Say hi!</li>';
@@ -780,7 +795,7 @@ $('evForm').addEventListener('submit', async e => {
   $('evTitle').value = ''; $('evNote').value = ''; $('evForm').hidden = true;
   await refresh('events');
   const ev = S.events.filter(x => x.user_id === S.me && x.title === title).sort((a, b) => ms(b.created_at) - ms(a.created_at))[0];
-  post('general', `🎉 Watch party: ${title}${note ? ' (' + note + ')' : ''}, ${new Date(when).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}. Join on the Watch tab!`).catch(() => {});
+  post('general', `🎉 Watch party: ${title}${note ? ' (' + note + ')' : ''}, ${fmtDate(when, 'Europe/Vilnius')} (Vilnius time). Join on the Watch tab!`).catch(() => {});
   setStatus('Party scheduled. Share the invite link with friends!');
   if (ev) openEvent(ev.id);
 });
@@ -1048,8 +1063,8 @@ function drawAiring(){
   if (!AIR.length) { box.innerHTML = '<p class="note">Couldn’t load the schedule right now.</p>'; return; }
   const days = [...Array(7)].map((_, i) => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + i); return d; });
   const dayList = AIR.filter(s => { const t = s.airingAt * 1000, d0 = days[airDay].getTime(); return t >= d0 && t < d0 + 864e5; });
-  box.innerHTML = `<div class="daytabs" role="tablist">${days.map((d, i) => `<button type="button" role="tab" aria-selected="${i === airDay}" data-day="${i}">${i === 0 ? 'Today' : d.toLocaleDateString([], { weekday: 'short' })}</button>`).join('')}</div>
-  <ul class="airlist">${dayList.map(s => { const m = s.media, name = m.title.english || m.title.romaji, inLib = S.anime.find(a => a.anilist_id === m.id); return `<li>${coverOk(m.coverImage?.large) ? `<img src="${esc(m.coverImage.large)}" alt="" loading="lazy">` : '<span class="ph"></span>'}<div><b>${esc(name)}</b><span class="note">Episode ${s.episode} · ${new Date(s.airingAt * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span></div>${inLib ? `<button class="btn sm ghost" type="button" data-openlib="${esc(inLib.id)}">In library</button>` : `<button class="btn sm sky" type="button" data-airadd="${m.id}">＋ Library</button>`}</li>`; }).join('') || '<li class="note">Nothing big airs this day.</li>'}</ul>
+  box.innerHTML = `<div class="daytabs" role="tablist">${days.map((d, i) => `<button type="button" role="tab" aria-selected="${i === airDay}" data-day="${i}">${i === 0 ? 'Today' : d.toLocaleDateString('en-GB', { weekday: 'short' })}</button>`).join('')}</div>
+  <ul class="airlist">${dayList.map(s => { const m = s.media, name = m.title.english || m.title.romaji, inLib = S.anime.find(a => a.anilist_id === m.id); return `<li>${coverOk(m.coverImage?.large) ? `<img src="${esc(m.coverImage.large)}" alt="" loading="lazy">` : '<span class="ph"></span>'}<div><b>${esc(name)}</b><span class="note">Episode ${s.episode} · ${new Date(s.airingAt * 1000).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</span></div>${inLib ? `<button class="btn sm ghost" type="button" data-openlib="${esc(inLib.id)}">In library</button>` : `<button class="btn sm sky" type="button" data-airadd="${m.id}">＋ Library</button>`}</li>`; }).join('') || '<li class="note">Nothing big airs this day.</li>'}</ul>
   <p class="note">Times are in your time zone. Schedule from <a href="https://anilist.co" target="_blank" rel="noopener">AniList</a>.</p>`;
 }
 $('airBox').addEventListener('click', async e => {
