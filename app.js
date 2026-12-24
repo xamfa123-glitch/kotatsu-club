@@ -7,7 +7,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const okHttps = s => /^https:\/\/[^\s"'<>]+$/.test(String(s || ''));
 const keyOk = k => /^[A-Za-z0-9-]{1,40}$/.test(String(k));
 const ms = t => new Date(t).getTime();
-// Lean mode: while the club is small, Membership, supporters, polls, ideas, badges, the fan theater and extra chat rooms are hidden (data is kept). Remove class="lean" from <body> to bring them back.
+// Lean mode: while the club is small, Membership, supporters, polls, ideas, badges, member uploads and extra chat rooms are hidden (data is kept). Remove class="lean" from <body> to bring them back.
 const LEAN = document.body.classList.contains('lean');
 
 // AniList: straight from the browser, or through the club's own relay when that is blocked
