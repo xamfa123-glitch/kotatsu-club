@@ -459,7 +459,13 @@ function putWithProgress(url, file, onProgress){
   });
 }
 const fanLen = s => s ? (s >= 60 ? Math.round(s / 60) + ' min' : Math.round(s) + ' s') : 'video';
-const allShows = () => SHOWS.concat(S.videos.filter(v => vidUrl(v)).map(v => ({
+// Newest first, but chapters of one series ("Name - Chapter 2: ...") stay together, starting with chapter 1.
+function inOrder(vids){
+  const part = v => { const m = /^(.*?)[\s\-–—:·,]*\b(?:chapter|episode|part)\s*(\d+)/i.exec(v.title || ''); return m && m[1] ? [v.user_id + '|' + m[1].toLowerCase(), +m[2]] : [v.id, 0]; };
+  const groups = new Map(); vids.forEach(v => { const [k, n] = part(v); if (!groups.has(k)) groups.set(k, []); groups.get(k).push([n, v]); });
+  return [...groups.values()].flatMap(g => g.sort((a, b) => a[0] - b[0]).map(x => x[1]));
+}
+const allShows = () => SHOWS.concat(inOrder(S.videos.filter(v => vidUrl(v))).map(v => ({
   id: v.id, key: v.id, by: v.user_id, pending: !v.approved, title: v.title,
   sub: (v.approved ? '' : 'Waiting for review · ') + (v.descr ? v.descr + ' · ' : '') + 'by ' + nameOf(v.user_id),
   tag: 'FAN', len: fanLen(v.seconds), parts: [vidUrl(v)], poster: ''
