@@ -1,0 +1,22 @@
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:#12121C;color:#F1EFF7;font:16px/1.6 Inter,system-ui,sans-serif}
+a{color:#7CC7FF}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 20px;border-bottom:1px solid #2A2A3C}
+header a{display:inline-flex;align-items:center;min-height:44px;color:#F1EFF7;text-decoration:none;font-weight:600}
+header .logo{gap:10px;font:400 19px 'Dela Gothic One',system-ui,sans-serif}
+main{max-width:860px;margin:0 auto;padding:28px 0 56px}
+.intro,.end{padding:0 20px;text-align:center}
+h1{font:400 clamp(28px,7vw,46px)/1.15 'Dela Gothic One',system-ui,sans-serif;margin:0 0 8px}
+h2{font:400 22px/1.3 'Dela Gothic One',system-ui,sans-serif;margin:0 0 16px}
+.intro p{color:#C3C0D6;margin:0 auto 6px;max-width:560px}
+.intro .small{color:#A9A6BD;font-size:14px;margin-bottom:24px}
+.pages img{display:block;width:100%;height:auto;margin:0 0 10px;background:#1C1C2A}
+.end{padding-top:36px}
+.end p{color:#C3C0D6}
+.btn{display:inline-flex;align-items:center;min-height:46px;padding:0 22px;border-radius:12px;background:#FF7A90;color:#12121C;font-weight:700;text-decoration:none}
+.more{list-style:none;margin:36px 0 0;padding:0;display:grid;grid-template-columns:repeat(5,1fr);gap:14px;text-align:left}
+.more a{color:#F1EFF7;text-decoration:none;font-weight:600;font-size:14px;line-height:1.35;display:block}
+.more img{display:block;width:100%;height:auto;border-radius:12px;margin-bottom:6px}
+@media(max-width:700px){.more{grid-template-columns:repeat(2,1fr)}}
+:focus-visible{outline:2px solid #7CC7FF;outline-offset:2px}

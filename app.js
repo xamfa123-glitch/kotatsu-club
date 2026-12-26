@@ -89,7 +89,7 @@ function fail(err){
 
 // ---------- views / routing ----------
 const VIEWS = ['watch', 'chat', 'shelf', 'club', 'membership', 'me', 'owner'];
-const ALIAS = { theater: 'watch', talk: 'chat', members: 'me', support: 'membership', join: 'membership', rules: 'me', top: 'watch' };
+const ALIAS = { theater: 'watch', talk: 'chat', members: 'me', support: 'membership', join: 'membership', rules: 'me', top: 'watch', manga: 'watch' };
 function showView(v){
   if (!VIEWS.includes(v) || (v === 'owner' && !S.owner) || (LEAN && v === 'membership')) v = 'watch';
   curView = v;
@@ -106,7 +106,7 @@ function route(){
   if (m) { showView('watch'); watchKey(m[1]); return; }
   const pm = /^party-([0-9a-f-]{36})$/.exec(h);
   if (pm) { showView('watch'); if (S.loaded) openEvent(pm[1]); else S.wantParty = pm[1]; return; }
-  const hs = /^(support|rules)$/.test(h) ? h : '';
+  const hs = /^(support|rules)$/.test(h) ? h : h === 'manga' ? 'clubManga' : '';
   showView(ALIAS[h] || h || 'watch');
   if (hs) $(hs)?.scrollIntoView();
 }
